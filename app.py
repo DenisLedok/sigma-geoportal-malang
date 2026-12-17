@@ -706,14 +706,17 @@ def peta(kec, kode=None, garis=True):
     m=folium.Map(location=PUSAT,zoom_start=11,tiles=None,control_scale=True,
                  prefer_canvas=True, min_zoom=3, max_zoom=19)
     m.get_root().header.add_child(folium.Element("""<style>
-    .leaflet-container{background:#232a30!important}
+    .leaflet-container{background:#eaf1f5!important}
     .leaflet-tile-container img{font-size:0}
     .sigma-malam{filter:invert(100%) hue-rotate(180deg) brightness(96%) contrast(87%) saturate(55%)}
+    .sigma-point{background:transparent;border:0}
+    .sigma-point svg{display:block;filter:drop-shadow(0 2px 3px rgba(15,35,55,.38));transition:transform .18s ease}
+    .sigma-point:hover svg{transform:translateY(-3px) scale(1.12)}
     .leaflet-control-layers,.leaflet-popup-content,.leaflet-tooltip{font:13px/1.45 Arial,sans-serif}
     </style>"""))
-    folium.TileLayer("OpenStreetMap",name="Peta Jalan · Gelap",class_name="sigma-malam",max_zoom=19,
+    folium.TileLayer("OpenStreetMap",name="Peta Jalan · Standar",show=True,max_zoom=19,
                      attr="© OpenStreetMap contributors").add_to(m)
-    folium.TileLayer("OpenStreetMap",name="Peta Jalan · Standar",show=False,max_zoom=19,
+    folium.TileLayer("OpenStreetMap",name="Peta Jalan · Gelap",class_name="sigma-malam",show=False,max_zoom=19,
                      attr="© OpenStreetMap contributors").add_to(m)
     folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
                      attr="Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
@@ -752,11 +755,18 @@ def titik(m,data,warna,kolom,fields):
         props=f["properties"]
         for k in keys:
             props[k]=html(props.get(k)).replace("`","&#96;").replace("$","&#36;")
-    def style(f):
-        return {"fillColor":warna.get(f["properties"][kolom],"#b0b9c0"),
-                "color":"#12171b","weight":1,"fillOpacity":.92,"radius":5}
-    folium.GeoJson(objek,name="Lokasi",marker=folium.CircleMarker(radius=5,fill=True),
-              style_function=style,highlight_function=lambda f:{"weight":2,"color":"#fff"},
+    # Pin SIGMA menggantikan titik bulat agar lokasi fasilitas lebih mudah dikenali.
+    # Warna identitas kuning-biru dipakai konsisten di seluruh layer lokasi.
+    pin_svg = """<div class="sigma-point"><svg width="23" height="30" viewBox="0 0 160 210" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M80 4C37 4 5 37 5 80c0 55 75 126 75 126s75-71 75-126C155 37 123 4 80 4Z" fill="#FFBF00" stroke="#fff" stroke-width="7"/>
+      <circle cx="80" cy="80" r="55" fill="#244A9B"/>
+      <path d="m80 43 34 18-34 18-34-18 34-18Z" fill="#FFBF00"/>
+      <path d="m48 91 32 17 32-17-32 30-32-30Z" fill="#fff"/>
+      <path d="m54 111 26 14 26-14-26 25-26-25Z" fill="#fff"/>
+    </svg></div>"""
+    pin_icon = folium.DivIcon(html=pin_svg, icon_size=(23,30), icon_anchor=(11,29), class_name="sigma-point-icon")
+    folium.GeoJson(objek,name="Lokasi fasilitas",marker=folium.Marker(icon=pin_icon),
+              highlight_function=lambda f:{"weight":2,"color":"#1685c4"},
               tooltip=folium.GeoJsonTooltip(fields=keys,aliases=list(fields.values())),
               popup=folium.GeoJsonPopup(fields=keys,aliases=list(fields.values()))).add_to(m)
 
