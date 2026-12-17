@@ -556,11 +556,6 @@ def batang(data, warna):
     if bar:
         st.html('<div>'+bar+'</div>')
 
-def sql_info(query, params=None):
-    with st.expander("SQL yang dijalankan"):
-        st.code(query.strip(),language="sql")
-        if params:
-            st.json(params,expanded=True)
 
 def atribut(data):
     return pd.DataFrame(data.drop(columns=["geom"], errors="ignore"))
@@ -699,7 +694,6 @@ def sekolah(kec):
         tampil(m,"sekolah")
         st.caption("Klik titik untuk detail sekolah. Gunakan ikon lapisan di kanan atas untuk mengganti peta dasar.")
     tabel(data,"Daftar sekolah")
-    sql_info(SQL_SEK,params)
 
 @st.cache_data(ttl=3600,show_spinner=False)
 def cari_universitas_osm(kata_kunci):
@@ -863,7 +857,6 @@ def radius_layanan(kec):
                     st.warning("Pilih titik di sekitar Malang.")
         st.caption("Jarak dihitung dari titik pusat dalam garis lurus, bukan melalui jaringan jalan.")
     tabel(data,"Fasilitas berdasarkan jarak")
-    sql_info(SQL_RADIUS,params)
 
 def bahaya(kec):
     opsi=df(SQL_MASALAH).masalah.tolist()
@@ -895,7 +888,6 @@ def bahaya(kec):
         tampil(m,"bahaya")
         legenda({"Zona bahaya":"#ffad42",**FASILITAS})
     tabel(data,"Daftar objek terpapar")
-    sql_info(SQL_ZONA+";\n"+SQL_PAPAR,params)
 
 def lahan(kec):
     total=df(SQL_TL)
@@ -930,7 +922,6 @@ def lahan(kec):
             st.progress(min(1.,max(0.,pct)))
             st.write(f"**{angka(pct*100,1)}%** dari {angka(luas,2)} ha sawah di Kota Malang.")
         st.caption("Analisis memakai zona penyangga poligon badan sungai untuk seluruh kota. Pilihan kelas pada grafik tidak mengubah hasil ini.")
-    sql_info(SQL_TL+";\n"+SQL_SAWAH,{"jarak":jarak})
 
 def ringkasan(kec):
     data=gdf(SQL_RINGKAS)
@@ -971,7 +962,6 @@ def ringkasan(kec):
         tampil(m,"ringkas_"+col)
     st.caption("Kecukupan layanan kesehatan juga bergantung pada kapasitas setiap fasilitas dan kebutuhan penduduk.")
     tabel(data,"Tabel ringkasan kecamatan")
-    sql_info(SQL_RINGKAS)
 
 def layanan(raw):
     """Tampilkan hanya URL web publik. Tidak memanggil alamat yang tersimpan."""
@@ -1042,7 +1032,6 @@ def katalog(kec):
         payload=d.to_json(force_ascii=False,date_format="iso",indent=2)
         st.download_button("Metadata JSON",payload.encode("utf-8"),str(kode)+".json",
                            "application/json",icon=":material/download:",on_click="ignore")
-    sql_info(SQL_META)
 
 
 def render_3d(kec):
