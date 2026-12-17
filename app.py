@@ -182,7 +182,7 @@ STYLE_HOME = """
 </style>"""
 
 def beranda(total):
-    path = Path(__file__).resolve().with_name("malang.webp")
+    path = Path(__file__).resolve().parent / "assets" / "malang.webp"
     bg = ""
     if path.is_file():
         bg = "background-image:url(data:image/webp;base64," + panorama(str(path),path.stat().st_mtime_ns) + ")"

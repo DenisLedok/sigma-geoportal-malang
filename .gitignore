@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Database backup
+database/backup/
+*.dump
+*.backup
+
+# Large geospatial data
+data/raw/raster/*.tif
+data/raw/raster/*.tiff
+data/raw/vector/*.gpkg
+
+# Temporary files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# QGIS temporary files
+*.qgz~
+*.qgs~
+
+# Logs
+*.log
+
+# Editor
+.vscode/
+.idea/
+# Security
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Database backups
+database/backup/
+*.dump
+*.backup
+
+# Large GIS files
+*.tif
+*.tiff
+*.gpkg
+
+# Temporary files
+*.bak
+*.tmp
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
