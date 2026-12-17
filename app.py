@@ -337,6 +337,44 @@ def latar_global():
     [data-testid="stDataFrame"],[data-testid="stTable"] {{
       background:rgba(255,255,255,.9);border-radius:12px;
     }}
+    /* Global table styling: bright, readable, premium */
+    [data-testid="stDataFrame"],[data-testid="stTable"] {{
+      --gdg-bg-cell:#ffffff;
+      --gdg-bg-cell-medium:#f6fbff;
+      --gdg-bg-header:#e8f4fc;
+      --gdg-bg-header-has-focus:#d9edfb;
+      --gdg-text-dark:#173b58;
+      --gdg-text-medium:#45647d;
+      --gdg-text-light:#6e879b;
+      --gdg-border-color:#d8e6f0;
+      --gdg-accent-color:#168bd2;
+      background:linear-gradient(180deg,#ffffff 0%,#f8fcff 100%)!important;
+      color:#173b58!important;border:1px solid #d8e6f0!important;
+      border-radius:15px!important;box-shadow:0 9px 26px rgba(24,72,108,.09)!important;
+      overflow:hidden!important;
+    }}
+    [data-testid="stDataFrame"] [class*="glide"],[data-testid="stDataFrame"] canvas {{
+      border-radius:11px!important;
+    }}
+    [data-testid="stTable"] table {{
+      width:100%!important;border-collapse:separate!important;border-spacing:0!important;
+      color:#173b58!important;background:#fff!important;font-size:13px!important;
+    }}
+    [data-testid="stTable"] thead th {{
+      color:#124a70!important;background:linear-gradient(180deg,#eaf6fd,#dceefa)!important;
+      font-weight:750!important;border-bottom:1px solid #c8deed!important;
+      padding:12px 13px!important;white-space:nowrap!important;
+    }}
+    [data-testid="stTable"] tbody tr:nth-child(even) td {{background:#f3f9fd!important}}
+    [data-testid="stTable"] tbody tr:nth-child(odd) td {{background:#fff!important}}
+    [data-testid="stTable"] tbody td {{
+      color:#294b66!important;border-bottom:1px solid #e4edf4!important;
+      padding:10px 13px!important;vertical-align:middle!important;
+    }}
+    [data-testid="stTable"] tbody tr:hover td {{background:#e8f5fd!important}}
+    [data-testid="stDataFrame"] [role="columnheader"] {{
+      color:#124a70!important;font-weight:750!important;
+    }}
     [data-testid="stButton"] button,[data-testid="stDownloadButton"] button {{
       background:linear-gradient(135deg,#1769aa,#258bc7)!important;color:#fff!important;
       border:1px solid #1769aa!important;border-radius:11px!important;
