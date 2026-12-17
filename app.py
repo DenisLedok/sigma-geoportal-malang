@@ -854,15 +854,15 @@ def titik(m,data,warna,kolom,fields):
             warna_level = LEVELS.get(level, "#64748b")
             label_level = {"Universitas":"PT","Lainnya":"Lain"}.get(level, level)
             marker_html = f"""
-            <div style="width:34px;height:34px;border-radius:11px 11px 11px 3px;
+            <div style="width:19px;height:19px;border-radius:7px 7px 7px 2px;
                 transform:rotate(-45deg);background:{warna_level};
-                border:2px solid #fff;box-shadow:0 2px 8px #17324d66;
+                border:1.5px solid #fff;box-shadow:0 1px 4px #17324d55;
                 display:flex;align-items:center;justify-content:center;">
-              <span style="transform:rotate(45deg);font:800 10px/1 Arial,sans-serif;
-                  color:#17324d;letter-spacing:-.3px;">{label_level}</span>
+              <span style="transform:rotate(45deg);font:800 6.5px/1 Arial,sans-serif;
+                  color:#17324d;letter-spacing:-.2px;">{label_level}</span>
             </div>"""
             icon_level = folium.DivIcon(
-                html=marker_html, icon_size=(34,34), icon_anchor=(17,30),
+                html=marker_html, icon_size=(19,19), icon_anchor=(9,17),
                 class_name="sigma-school-marker"
             )
             folium.GeoJson(
