@@ -16,17 +16,15 @@ from sqlalchemy.engine import URL
 def _setting(name: str, default=None):
     """Ambil konfigurasi dari environment, lalu Streamlit Secrets."""
     value = os.getenv(name)
-    if value is not None and value.strip():
+    if value is not None and str(value).strip():
         return value
 
-    # Mendukung Secrets dengan key tingkat atas, misalnya PGHOST.
     try:
         secrets = st.secrets
         value = secrets.get(name)
         if value is not None and str(value).strip():
             return value
 
-        # Mendukung format berkelompok [postgresql] pada secrets.toml.
         aliases = {
             "PGHOST": "host",
             "PGPORT": "port",
@@ -39,7 +37,7 @@ def _setting(name: str, default=None):
         if value is not None and str(value).strip():
             return value
     except Exception:
-        # Secrets boleh tidak tersedia saat pengembangan lokal.
+        # Secrets tidak wajib tersedia saat pengembangan lokal.
         pass
 
     return default
@@ -53,6 +51,7 @@ def engine():
     global _engine
 
     if _engine is None:
+        host = _setting("PGHOST", "localhost")
         port_value = _setting("PGPORT", "5432")
         try:
             port = int(port_value)
@@ -63,15 +62,20 @@ def engine():
             "postgresql+psycopg",
             username=_setting("PGUSER", "postgres"),
             password=_setting("PGPASSWORD"),
-            host=_setting("PGHOST", "localhost"),
+            host=host,
             port=port,
             database=_setting("PGDATABASE", "geoportal_saya"),
         )
 
+        # Neon dan database remote menggunakan SSL. Localhost tetap fleksibel.
+        connect_args = {"connect_timeout": 10}
+        if host not in ("localhost", "127.0.0.1", "::1"):
+            connect_args["sslmode"] = "require"
+
         _engine = create_engine(
             db_url,
             pool_pre_ping=True,
-            connect_args={"connect_timeout": 10},
+            connect_args=connect_args,
         )
 
     return _engine
