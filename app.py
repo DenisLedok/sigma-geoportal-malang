@@ -798,7 +798,7 @@ def universitas(kec=None):
                 hasil = cari_universitas_osm(kata)
             st.session_state["hasil_universitas"] = hasil
             st.session_state["kata_universitas"] = kata
-         except requests.RequestException:
+        except requests.RequestException:
             st.info("Pencarian sedang tidak tersedia. Silakan coba kembali beberapa saat lagi.")
             return
         except (ValueError, TypeError):
