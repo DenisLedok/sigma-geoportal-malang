@@ -1,663 +1,695 @@
+"""SIGMA Geoportal Kota Malang | Infrastruktur Informasi Geospasial, ITS.
+Simpan bersama db.py. Tidak memerlukan perubahan skema PostgreSQL/PostGIS.
 """
-PRAKTIKUM M13 — Mini geoportal TAHAP 2: komponen geoportal + fungsi spasial aktif
-  1. Peta & filter wilayah (dari M12)        -> ST_Intersects
-  2. Analisis radius layanan (klik peta)      -> ST_DWithin  (fungsi fn_fasilitas_dalam_radius)
-  3. Keterpaparan bahaya                      -> ST_Intersects (fungsi fn_objek_terpapar)
-  4. Tutupan lahan per kecamatan              -> ST_Intersection + ST_Area
-  5. Ringkasan kecamatan (choropleth)         -> view v_ringkasan_kecamatan
-  6. Katalog metadata + unduh data            -> tabel dataset_metadata
-
-Prasyarat: m11_postgis/05_views_functions.sql sudah dijalankan.
-Jalankan  : streamlit run app.py
-"""
+from html import escape
+from urllib.parse import urlsplit, urlunsplit
+from ipaddress import ip_address
+import inspect
 import json
+import math
+import os
+import re
 
 import folium
 import pandas as pd
 import streamlit as st
+from sqlalchemy.exc import SQLAlchemyError, ProgrammingError
 from streamlit_folium import st_folium
-
 from db import df, gdf
 
-st.set_page_config(
-    page_title="Geoportal Kota Malang",
-    page_icon="🗺️",
-    layout="wide"
+st.set_page_config(page_title="SIGMA | Geoportal Kota Malang", page_icon="🗺️", layout="wide")
+PUSAT = (-7.96660, 112.63260)
+LIME, CYAN, RED = "#a5d9f9", "#52d9fa", "#ff7867"
+LEVELS = {"SD": "#53d9f8", "SMP": "#c4f65e", "SMA": "#ff9569", "Lainnya": "#daabff"}
+FASILITAS = {"Sekolah": CYAN, "Faskes": RED}
+NAV = ["Peta & Filter", "Radius Layanan", "Keterpaparan Bahaya",
+       "Tutupan Lahan", "Ringkasan Kecamatan", "Katalog Metadata"]
+SQL_KEC = """
+SELECT kode_kec, nama_kec, ST_Transform(geom,4326) AS geom
+FROM kecamatan ORDER BY nama_kec"""
+SQL_TOTAL = """
+SELECT (SELECT count(*) FROM sekolah) AS sekolah,
+       (SELECT count(*) FROM fasilitas_kesehatan) AS faskes,
+       (SELECT count(*) FROM kecamatan) AS kecamatan"""
+SQL_SEK = """
+SELECT s.id_sekolah, COALESCE(s.nama,'Tanpa nama') AS nama, s.jenjang,
+       s.tingkat_asal, k.nama_kec, ST_Transform(s.geom,4326) AS geom
+FROM sekolah s JOIN kecamatan k ON ST_Intersects(k.geom,s.geom)
+WHERE (CAST(:kode AS text) IS NULL OR k.kode_kec = CAST(:kode AS text))
+  AND s.jenjang = ANY(CAST(:jenjang AS text[]))
+ORDER BY s.nama, s.id_sekolah"""
+SQL_RADIUS = """
+SELECT kategori, nama, jenis, jarak_m, ST_Transform(geom,4326) AS geom
+FROM fn_fasilitas_dalam_radius(:lon,:lat,:r) ORDER BY jarak_m, nama"""
+SQL_MASALAH = """
+SELECT DISTINCT COALESCE(NULLIF(BTRIM(permasalahan),''),'Tidak ada keterangan') AS masalah
+FROM zona_bahaya ORDER BY masalah"""
+SQL_ZONA = """
+SELECT id, COALESCE(NULLIF(BTRIM(permasalahan),''),'Tidak ada keterangan') AS permasalahan,
+       kecamatan, kelurahan, tahun, luas_ha, ST_Transform(geom,4326) AS geom
+FROM zona_bahaya
+WHERE COALESCE(NULLIF(BTRIM(permasalahan),''),'Tidak ada keterangan') = :masalah"""
+SQL_PAPAR = """
+SELECT kategori, nama, jenis, permasalahan, kode_kec, ST_Transform(geom,4326) AS geom
+FROM fn_objek_terpapar(:masalah) ORDER BY kategori, nama"""
+SQL_TL = """
+SELECT nama_kec, kelas, luas_ha FROM v_tutupan_per_kecamatan ORDER BY nama_kec, kelas"""
+SQL_SAWAH = """
+WITH sawah AS (
+    SELECT ST_Union(ST_Transform(geom,32749)) AS geom FROM tutupan_lahan WHERE kelas='Sawah'
+), sungai AS (
+    SELECT ST_Union(ST_Buffer(ST_Transform(geom,32749),:jarak)) AS geom FROM tutupan_lahan
+    WHERE kelas='Badan Sungai'
 )
+SELECT ST_Area(sawah.geom)/10000.0 AS luas_sawah_ha,
+       ST_Area(ST_Intersection(sawah.geom,sungai.geom))/10000.0 AS dekat_air_ha
+FROM sawah, sungai WHERE sawah.geom IS NOT NULL AND sungai.geom IS NOT NULL"""
+SQL_RINGKAS = """
+SELECT kode_kec, nama_kec, luas_km2, jumlah_penduduk, kepadatan_jiwa_km2,
+       jumlah_sekolah, jumlah_faskes, penduduk_per_faskes, ST_Transform(geom,4326) AS geom
+FROM v_ringkasan_kecamatan ORDER BY nama_kec"""
+SQL_META = "SELECT * FROM dataset_metadata ORDER BY dataset_id"
 
-st.title("Geoportal Kota Malang")
-st.caption("Aplikasi mini geoportal berbasis Streamlit dan PostgreSQL/PostGIS")
+def angka(x, desimal=0):
+    if pd.isna(x):
+        return "—"
+    return f"{x:,.{desimal}f}".translate(str.maketrans(".,", ",."))
 
-PUSAT = [-7.9666, 112.6326]
-WARNA_KELAS = {"Rendah": "#fdd49e", "Sedang": "#fc8d59", "Tinggi": "#d7301f"}
+def bersih(x):
+    return "—" if pd.isna(x) or not str(x).strip() else str(x).strip()
+
+def html(x):
+    return escape(bersih(x), quote=True)
+
+from pathlib import Path
+from base64 import b64encode
+
+@st.cache_data(show_spinner=False)
+def panorama(path, modified):
+    return b64encode(Path(path).read_bytes()).decode("ascii")
+
+LOGO = """<img class="ml-mark" alt="" width="38" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCA0NCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSJub25lIgogICAgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBhcmlhLWhpZGRlbj0idHJ1ZSI+CiAgICA8cGF0aCBkPSJNMyAxNiAyMiA2bDE5IDEwLTE5IDEwTDMgMTZaTTMgMjNsMTkgMTAgMTktMTBNMyAzMGwxOSAxMCAxOS0xMCIvPgogICAgPHBhdGggZD0ibTEzIDE1IDctNCAxMSA2LTcgNCIgc3Ryb2tlLXdpZHRoPSIyLjQiLz48L3N2Zz4=">"""
+
+STYLE_HOME = """
+<style>
+[data-testid=stAppViewContainer]:has(.ml-hero) [data-testid=stHeader],
+[data-testid=stApp]:has(.ml-hero) [data-testid=stHeader]{display:none}
+.stMainBlockContainer:has(.ml-hero){max-width:none!important;padding:0!important;margin:0!important}
+[data-testid=stMain]:has(.ml-hero){overflow-x:hidden}
+[data-testid=stApp]:has(.ml-hero){background:#1d374c}
+.stMainBlockContainer:has(.ml-hero) [data-testid=stVerticalBlock]{gap:0}
+.ml-hero,.ml-hero *{box-sizing:border-box}
+.ml-hero{
+ --edge:clamp(32px,5vw,96px);
+ width:100%;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;
+ justify-content:space-between;isolation:isolate;position:relative;overflow:hidden;
+ background-color:#28465e;background-position:45% 8%;background-size:cover;background-repeat:no-repeat;
+ padding:clamp(26px,4.6vh,62px) var(--edge) clamp(40px,6.4vh,90px);gap:80px;
+ font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif;color:#fff;text-align:left;
+ -webkit-font-smoothing:antialiased;
+}
+.ml-hero:before{content:"";position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(180deg,rgba(13,32,49,.32),transparent 24%,transparent 44%,rgba(9,29,45,.19) 59%,rgba(6,25,43,.81) 100%),
+ linear-gradient(58deg,rgba(10,28,44,.35),transparent 49%)}
+.ml-top,.ml-base,.ml-brand,.ml-exp,.ml-signal,.ml-loc,.ml-head,.ml-arrow{display:flex;align-items:center}
+.ml-top,.ml-base,.ml-head{justify-content:space-between}
+.ml-brand{gap:11px;font:700 24px/1 Arial,sans-serif;letter-spacing:3px;text-shadow:0 1px 6px #142c4138}
+.ml-hero .ml-brand .ml-mark{width:38px;height:38px}
+.ml-top{position:relative;z-index:4}
+.ml-hero details{position:relative;color:white;font-size:15px}
+.ml-hero summary{display:flex;align-items:center;gap:9px;cursor:pointer;padding:10px 18px;border-radius:70px;
+ background:#18314348;border:1px solid #ffffff80;color:white;font-weight:500;line-height:1.3;
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.ml-hero summary::-webkit-details-marker{display:none}
+.ml-hero summary:hover{background:#142d4599}
+.ml-hero details[open] summary .ml-plus{transform:rotate(45deg)}
+.ml-note{position:absolute;top:calc(100% + 14px);right:0;width:min(340px,86vw);
+ padding:22px 23px;background:#132b40f5;border:1px solid #ffffff4a;border-radius:20px;
+ box-shadow:0 16px 55px #07162333;line-height:1.5;font-size:15px}
+.ml-note strong{display:block;margin-bottom:9px;font-size:18px}
+.ml-note small{display:block;margin-top:14px;opacity:.87;font-size:13px}
+.ml-base{align-items:flex-end;gap:4vw}
+.ml-title{padding-bottom:clamp(18px,3vh,48px)}
+.ml-loc{gap:11px;font:600 clamp(10px,.87vw,14px)/1.4 Arial,sans-serif;letter-spacing:.29em;
+ text-transform:uppercase;text-shadow:0 2px 8px #0615216e;margin-bottom:19px}
+.ml-loc i{width:4px;height:4px;border-radius:50%;background:white}
+.ml-hero h1{font-family:Arial,Helvetica,sans-serif;font-weight:700;letter-spacing:-.044em;line-height:.96;
+ font-size:clamp(61px,8.0vw,166px);margin:0;padding:0;color:#fff;text-shadow:0 3px 35px #0b203639}
+.ml-hero h1 span{display:block;white-space:nowrap}
+.ml-panel{flex:0 0 auto;width:clamp(333px,29.5vw,480px);padding:clamp(24px,2.1vw,40px);
+ border-radius:clamp(23px,2vw,34px);border:1px solid #ffffff61;overflow:hidden;
+ background:linear-gradient(145deg,rgba(228,238,248,.25),rgba(160,189,212,.09)),rgba(16,39,62,.33);
+ backdrop-filter:blur(25px) saturate(115%);-webkit-backdrop-filter:blur(25px) saturate(115%);
+ box-shadow:inset 0 1px 1px #ffffff47,0 18px 65px #04192b22;
+ text-shadow:0 1px 9px #0e233644}
+.ml-head{font:600 clamp(10px,.77vw,13px)/1.3 Arial,sans-serif;text-transform:uppercase;letter-spacing:.19em}
+.ml-head .ml-needle{width:23px;height:23px}
+.ml-num{font:300 clamp(68px,6.6vw,110px)/1.05 "Source Sans 3","Source Sans Pro",Arial,sans-serif;letter-spacing:-.065em;margin:10px 0 1px}
+.ml-label{font-size:clamp(19px,1.5vw,25px);font-weight:600;line-height:1.3;letter-spacing:-.02em}
+.ml-list{font-size:clamp(14px,1.07vw,18px);line-height:1.48;color:#f4f7fa;margin-top:7px;text-wrap:balance}
+.ml-grid{border-top:1px solid #ffffff52;display:grid;grid-template-columns:1.1fr 1fr .84fr;gap:12px;
+ margin-top:clamp(20px,2vw,34px);padding-top:clamp(16px,1.4vw,25px)}
+.ml-grid span{display:block;letter-spacing:.12em;text-transform:uppercase;font:600 clamp(10px,.74vw,13px)/1.3 Arial,sans-serif;color:#edf4f9}
+.ml-grid b{display:block;margin-top:6px;font-size:clamp(19px,1.45vw,24px);line-height:1.2;font-weight:600}
+.ml-hero a.ml-exp,.ml-hero a.ml-exp:visited{border:1px solid #ffffff91;background:#ffffff0e;color:#fff;text-decoration:none;
+ height:clamp(48px,3.8vw,60px);justify-content:center;gap:14px;line-height:1.3;
+ border-radius:50px;margin-top:clamp(20px,1.6vw,32px);font-size:clamp(16px,1.18vw,20px);font-weight:600;
+ transition:background .18s,color .18s}
+.ml-hero a.ml-exp:hover{color:#142b40;background:#fff;text-shadow:none}
+.ml-hero a.ml-exp:hover img{filter:brightness(.18)}
+.ml-hero a:focus-visible,.ml-hero summary:focus-visible{outline:3px solid white;outline-offset:5px}
+@media(max-width:940px) and (min-width:761px){
+ .ml-hero{--edge:3.8vw}.ml-panel{width:310px;padding:22px}.ml-hero h1{font-size:7.5vw}.ml-base{gap:2vw}
+}
+@media(max-width:760px){
+ .ml-hero{--edge:clamp(18px,5vw,33px);padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(22px + env(safe-area-inset-bottom));
+ gap:clamp(130px,23svh,360px);background-size:auto 70%;background-position:42% top;background-color:#18324a}
+ .ml-hero:before{background:linear-gradient(180deg,#0e2b435e,transparent 18%,#0b21361a 34%,#0d293f70 46%,#18324a 69%)}
+ .ml-brand{font-size:18px;gap:7px;letter-spacing:2px}.ml-hero .ml-brand .ml-mark{width:30px;height:30px}
+ .ml-hero summary{font-size:13px;padding:8px 13px;gap:6px}
+ .ml-base{flex-direction:column;align-items:stretch;gap:24px}
+ .ml-hero h1{font-size:clamp(45px,13.2vw,81px);line-height:.98}
+ .ml-title{padding:0}.ml-loc{font-size:9px;letter-spacing:.24em;gap:8px;margin-bottom:13px}
+ .ml-panel{width:100%;padding:20px 22px;border-radius:23px}
+ .ml-num{font-size:60px;margin:5px 0 0;line-height:1.03}
+ .ml-head{font-size:10px}.ml-head .ml-needle{width:20px;height:20px}
+ .ml-label{font-size:18px}.ml-list{font-size:14px;line-height:1.4;margin-top:4px}
+ .ml-grid{margin-top:16px;padding-top:14px;gap:6px}.ml-grid span{font-size:10px}.ml-grid b{margin-top:4px;font-size:18px}
+ .ml-hero a.ml-exp{height:46px;margin-top:16px;font-size:15px}
+}
+@media(max-width:380px){.ml-hero{gap:16svh}.ml-panel{padding:16px 18px}.ml-base{gap:18px}}
+@media(max-height:635px) and (min-width:761px){.ml-hero{padding-top:18px;padding-bottom:20px;gap:38px}.ml-panel{padding:20px}.ml-num{font-size:62px}}
+</style>"""
+
+def beranda(total):
+    path = Path(__file__).resolve().with_name("malang.webp")
+    bg = ""
+    if path.is_file():
+        bg = "background-image:url(data:image/webp;base64," + panorama(str(path),path.stat().st_mtime_ns) + ")"
+    kota = df("SELECT nama_kec FROM kecamatan ORDER BY nama_kec")
+    nama = [html(n) for n in kota.nama_kec]
+    daftar = " · ".join(nama)
+    if len(nama) == 5:
+        daftar = " · ".join(nama[:3]) + "<br>" + " · ".join(nama[3:])
+    jumlah = df("SELECT count(*) AS jumlah FROM dataset_metadata").iloc[0]["jumlah"]
+    st.html(STYLE_HOME + f"""
+    <div class="ml-hero" style="{bg}">
+      <div class="ml-top">
+        <div class="ml-brand">{LOGO}SIGMA</div>
+        <details>
+          <summary>Tentang SIGMA <img class="ml-plus" alt="" width="16" height="16" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS42IiBhcmlhLWhpZGRlbj0idHJ1ZSI+PHBhdGggZD0iTTIgOGgxMk04IDJ2MTIiLz48L3N2Zz4="></summary>
+          <div class="ml-note"><strong>Geoportal Kota Malang</strong>
+          Jelajahi persebaran sekolah dan fasilitas kesehatan, ukur jangkauan layanan, serta bandingkan zona bahaya dan tutupan lahan di tiap kecamatan.
+          <small>Proyek Infrastruktur Informasi Geospasial<br>Teknik Geomatika ITS</small>
+          <small>Panorama beranda merupakan ilustrasi AI. Peta analisis menggunakan data spasial SIGMA.</small></div>
+        </details>
+      </div>
+      <div class="ml-base">
+        <div class="ml-title">
+          <div class="ml-loc">Jawa Timur <i></i> Indonesia</div>
+          <h1>Geoportal <span>Kota Malang</span></h1>
+        </div>
+        <section class="ml-panel" aria-label="Ringkasan Kota Malang">
+          <div class="ml-head">Cakupan wilayah
+            <img class="ml-needle" alt="" width="23" height="23" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuMzUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGFyaWEtaGlkZGVuPSJ0cnVlIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxwYXRoIGQ9Im0xNi41IDcuNS0yLjggNi4yLTYuMiAyLjggMi44LTYuMnoiLz48cGF0aCBkPSJtMTAuMyAxMC4zIDMuNCAzLjQiLz48L3N2Zz4=">
+          </div>
+          <div class="ml-num">{angka(total['kecamatan'])}</div>
+          <div class="ml-label">Kecamatan</div>
+          <div class="ml-list">{daftar}</div>
+          <div class="ml-grid">
+            <div><span>Sekolah</span><b>{angka(total['sekolah'])}</b></div>
+            <div><span>Faskes</span><b>{angka(total['faskes'])}</b></div>
+            <div><span>Dataset</span><b>{angka(jumlah)}</b></div>
+          </div>
+          <a class="ml-exp" href="?view=peta" target="_self">Jelajahi peta
+            <img class="ml-next" alt="" width="20" height="20" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBkPSJNNCAxMmgxNm0tNy03IDcgNy03IDciLz48L3N2Zz4=">
+          </a>
+        </section>
+      </div>
+    </div>""")
 
 
-def tombol_unduh(g, nama: str):
-    """Komponen 'unduh data' geoportal: CSV atribut + GeoJSON (EPSG:4326)."""
-    if g is None or len(g) == 0:
-        return
-    c1, c2 = st.columns(2)
-    c1.download_button("⬇️ CSV", g.drop(columns="geom").to_csv(index=False).encode("utf-8"),
-                       f"{nama}.csv", "text/csv", key=f"csv_{nama}")
-    c2.download_button("⬇️ GeoJSON", g.to_crs(4326).to_json().encode("utf-8"),
-                       f"{nama}.geojson", "application/geo+json", key=f"gj_{nama}")
+def judul(total):
+    st.html("""
+    <style>
+    .stMainBlockContainer{max-width:1630px;padding:4.25rem 3.2vw 2rem;}
+    .sg-head{display:flex;align-items:center;justify-content:space-between;gap:16px;
+      padding:9px 0 21px;border-bottom:1px solid #87969a49;flex-wrap:wrap;}
+    .sg-brand,.sg-stats,.sg-brand>div{display:flex;align-items:center;}
+    .sg-brand{gap:16px}
+    a.sg-brand,a.sg-brand:visited{color:inherit;text-decoration:none;}
+    a.sg-brand:hover{color:#addaff}
+    a.sg-brand .ml-mark{width:38px;height:38px}
+    .sg-home{border-left:1px solid #98abbd55;font-size:14px;margin-left:8px;padding:6px 0 6px 20px;}
+    .sg-brand>div{align-items:flex-start;flex-direction:column}
+    .sg-brand h1{font:700 clamp(22px,2.2vw,32px)/1 Arial,sans-serif;
+      letter-spacing:1.9px;padding:0;margin:0;color:inherit;}
+    .sg-brand small,.sg-head small,.sg-kicker{font:600 11px/1.5 ui-monospace,monospace;
+      letter-spacing:1.35px;text-transform:uppercase;opacity:.76;}
+    .sg-brand small{margin-top:4px;}
+    .sg-stats{gap:2.5vw;}
+    .sg-stat{border-left:1px solid #87969a59;padding-left:2vw;display:flex;flex-direction:column;}
+    .sg-stat b{font:700 27px/1.2 Arial,sans-serif;letter-spacing:-1px;font-variant-numeric:tabular-nums;}
+    .sg-stat small{letter-spacing:.9px;}
+    [data-testid=stTabs] [role=tablist]{gap:1.45vw;height:3.1rem}
+    [data-testid=stTabs] [role=tab] p{font-size:.95rem;font-weight:600;}
+    [data-testid=stTabs] [role=tabpanel]{padding-top:1.35rem}
+    [data-testid=stMetricValue]{font-weight:680;letter-spacing:-1.25px}
+    [data-testid=stMetricLabel] p{font-size:.88rem;opacity:.82}
+    [data-testid=stMultiSelect] :is([data-baseweb=tag],[data-tag]){background:#304b61!important;color:#edf8ff!important}
+    [data-testid=stMultiSelect] :is([data-baseweb=tag],[data-tag]) *{color:#edf8ff!important}
+    .sg-city{font-size:16px;margin:0 0 0 9px;padding:6px 0 6px 22px;border-left:1px solid #87969a59;font-weight:600}
+    @media(max-width:930px){.sg-city{display:none}}
+    [data-testid=stDownloadButton] button{min-height:2.65rem}
+    [data-testid=stExpander] summary p{font-size:.92rem}
+    [data-testid=stCustomComponentV1],iframe[title*="folium"]{border-radius:13px}
+    .sg-key{display:flex;flex-wrap:wrap;gap:7px 18px;align-items:center;font-size:.84rem}
+    .sg-key span,.sg-bar-label{display:flex;align-items:center;gap:7px}
+    .sg-key i,.sg-bar-label i{height:10px;width:10px;display:inline-block;
+      border-radius:50%;box-shadow:0 0 0 1px #6b788450}
+    .sg-bar-label{font-size:14px;margin-top:9px;}
+    .sg-bar-label b{margin-left:auto;font-variant-numeric:tabular-nums}
+    .sg-track{height:5px;background:#87969a30;border-radius:4px;margin-top:6px;overflow:hidden}
+    .sg-track div{height:100%;border-radius:4px}
+    .sg-sub{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+    .sg-sub b{font-size:1.25rem;letter-spacing:-.45px}
+    .sg-foot{border-top:1px solid #87969a42;margin-top:1rem;padding:1.2rem 0 0;opacity:.7;font-size:.83rem}
+    @media(max-width:800px){
+      .stMainBlockContainer{padding:3.6rem 1rem 1.5rem}
+      .sg-stats{width:100%;justify-content:space-between;gap:12px}
+      .sg-head{padding-bottom:13px;gap:19px}
+      .sg-brand{gap:10px}.sg-home{padding-left:12px}
+      .sg-stat{padding:0;border:none}.sg-stat b{font-size:21px}
+      .sg-stat small{font-size:10px;letter-spacing:.35px}
+      [data-testid=stTabs] [role=tablist]{gap:19px}
+      [data-testid=stTabs] [role=tab] p{font-size:.9rem}
+      [data-testid=stTabs] [role=tabpanel]{padding-top:1rem}
+    }
+    </style>""")
+    stats="".join(f'<div class="sg-stat"><b>{angka(total[k])}</b><small>{label}</small></div>'
+                  for k,label in [('kecamatan','Kecamatan'),('sekolah','Sekolah'),('faskes','Faskes')])
+    st.html(f"""<div class="sg-head"><a class="sg-brand" href="?view=beranda" target="_self" aria-label="Kembali ke beranda SIGMA">{LOGO}
+       <div><h1>SIGMA</h1><small>Kota Malang</small></div><span class="sg-home">← Beranda</span></a>
+       <div class="sg-stats" aria-label="Total Kota Malang">{stats}</div></div>""")
 
+def sub(nama, detail=""):
+    st.html(f'<div class="sg-sub"><b>{html(nama)}</b><span class="sg-kicker">{escape(detail)}</span></div>')
 
-def tampilkan_sql(sql: str):
+def legenda(warna):
+    items = "".join(f'<span><i style="background:{c}"></i>{html(label)}</span>' for label,c in warna.items())
+    st.html('<div class="sg-key">'+items+'</div>')
+
+def batang(data, warna):
+    total = sum(data.values())
+    bar = ""
+    for nama, count in data.items():
+        color=warna.get(nama, "#b0b9c0")
+        pct=100*count/total if total else 0
+        bar+=f'<div class="sg-bar-label"><i style="background:{color}"></i>{html(nama)}<b>{angka(count)}</b></div>'
+        bar+=f'<div class="sg-track"><div style="width:{pct:.3f}%;background:{color}"></div></div>'
+    if bar:
+        st.html('<div>'+bar+'</div>')
+
+def sql_info(query, params=None):
     with st.expander("SQL yang dijalankan"):
-        st.code(sql.strip(), language="sql")
+        st.code(query.strip(),language="sql")
+        if params:
+            st.json(params,expanded=True)
 
+def atribut(data):
+    return pd.DataFrame(data.drop(columns=["geom"], errors="ignore"))
 
-@st.cache_data(ttl=600)
-def kecamatan_4326():
-    return gdf("SELECT kode_kec, nama_kec, ST_Transform(geom, 4326) AS geom FROM kecamatan")
+def csv_bytes(data):
+    out=atribut(data).copy()
+    for col in out.select_dtypes(include=["object","string"]).columns:
+        out[col]=out[col].map(lambda v: "'"+v if isinstance(v,str) and re.match(r"^\s*[=+@-]",v) else v)
+    return out.to_csv(index=False).encode("utf-8-sig")
 
+def geo_bytes(data):
+    out=data.copy()
+    if out.crs is not None:
+        out=out.to_crs(4326)
+    elif not out.empty:
+        # Semua kueri spasial di atas mengembalikan ST_Transform(...,4326).
+        out=out.set_crs(4326)
+    return out.to_json(drop_id=True,ensure_ascii=False,default=str).encode("utf-8")
 
-def peta_dasar(zoom=11):
-    m = folium.Map(location=PUSAT, zoom_start=zoom, tiles="OpenStreetMap", control_scale=True)
-    folium.GeoJson(kecamatan_4326(), name="Kecamatan",
-                   style_function=lambda f: {"color": "#444", "weight": 1, "fillOpacity": 0},
-                   tooltip=folium.GeoJsonTooltip(["nama_kec"], aliases=["Kecamatan"])).add_to(m)
+def lebar(widget):
+    # Kompatibel dengan Streamlit lama maupun yang memakai width="stretch".
+    return {"width":"stretch"} if "width" in inspect.signature(widget).parameters and "width" in inspect.signature(st.download_button).parameters else {"use_container_width":True}
+
+def unduh(data, nama):
+    if data.empty:
+        return
+    for area,ext,payload,mime in zip(st.columns(2),["csv","geojson"],
+            [csv_bytes(data),geo_bytes(data)],["text/csv","application/geo+json"]):
+        area.download_button("GeoJSON" if ext=="geojson" else "CSV",payload,
+                  nama+"."+ext,mime,key=nama+ext,icon=":material/download:",
+                  on_click="ignore",**lebar(st.download_button))
+
+def tabel(data, judul_tabel):
+    with st.expander(judul_tabel+" · "+angka(len(data))):
+        st.dataframe(atribut(data), hide_index=True, **lebar(st.dataframe))
+
+def fitur(data):
+    return json.loads(geo_bytes(data))
+
+def batas_peta(m,geo):
+    if not geo.empty:
+        x,y,X,Y=geo.total_bounds
+        if all(math.isfinite(v) for v in (x,y,X,Y)):
+            m.fit_bounds([[y,x],[Y,X]],padding=(20,20),max_zoom=16)
+
+def peta(kec, kode=None, garis=True):
+    m=folium.Map(location=PUSAT,zoom_start=11,tiles=None,control_scale=True,
+                 prefer_canvas=True, min_zoom=3, max_zoom=19)
+    m.get_root().header.add_child(folium.Element("""<style>
+    .leaflet-container{background:#232a30!important}
+    .leaflet-tile-container img{font-size:0}
+    .sigma-malam{filter:invert(100%) hue-rotate(180deg) brightness(96%) contrast(87%) saturate(55%)}
+    .leaflet-control-layers,.leaflet-popup-content,.leaflet-tooltip{font:13px/1.45 Arial,sans-serif}
+    </style>"""))
+    folium.TileLayer("OpenStreetMap",name="OSM · Gelap",class_name="sigma-malam",max_zoom=19).add_to(m)
+    folium.TileLayer("OpenStreetMap",name="OSM · Asli",show=False,max_zoom=19).add_to(m)
+    if garis and not kec.empty:
+        def style(f):
+            aktif=kode is not None and f["properties"]["kode_kec"]==kode
+            return {"color":LIME if aktif else "#89989e","weight":2.4 if aktif else 1.4,
+                    "fillColor":LIME,"fillOpacity":.085 if aktif else .008}
+        folium.GeoJson(fitur(kec),name="Batas kecamatan",style_function=style,
+             tooltip=folium.GeoJsonTooltip(fields=["nama_kec"],aliases=["Kecamatan"])).add_to(m)
     return m
 
-
-tab = st.tabs(["🗺️ Peta & Filter", "📍 Radius Layanan", "⚠️ Keterpaparan Bahaya",
-               "🌾 Tutupan Lahan", "📊 Ringkasan Kecamatan", "📚 Katalog Metadata"])
-
-# ======================================================================= 1. Peta & filter
-
-# ======================================================================= 1. Peta & filter
-with tab[0]:
-    kec = df("""
-        SELECT kode_kec, nama_kec
-        FROM kecamatan
-        ORDER BY nama_kec
-    """)
-
-    c1, c2 = st.columns([1, 3])
-
-    pilih = c1.selectbox(
-        "Kecamatan",
-        ["(Semua)"] + kec.nama_kec.tolist(),
-        key="f_kec"
-    )
-
-    kode = (
-        None
-        if pilih == "(Semua)"
-        else kec.loc[kec.nama_kec == pilih, "kode_kec"].iloc[0]
-    )
-
-    opsi_jenjang = df("""
-        SELECT DISTINCT jenjang
-        FROM sekolah
-        WHERE jenjang IS NOT NULL
-        ORDER BY jenjang
-    """)["jenjang"].tolist()
-
-    jenjang = c1.multiselect(
-        "Jenjang",
-        opsi_jenjang,
-        default=opsi_jenjang,
-        key="f_jenjang"
-    )
-
-    SQL_FILTER = """
-        SELECT
-            s.id_sekolah,
-            COALESCE(s.nama, 'Tanpa nama') AS nama,
-            s.jenjang,
-            s.tingkat_asal,
-            k.nama_kec,
-            ST_Transform(s.geom, 4326) AS geom
-        FROM sekolah s
-        JOIN kecamatan k
-            ON ST_Intersects(k.geom, s.geom)
-        WHERE (
-            CAST(:kode AS text) IS NULL
-            OR k.kode_kec = :kode
-        )
-        AND s.jenjang = ANY(:jenjang)
-        ORDER BY s.nama
-    """
-
-    g_sek = gdf(SQL_FILTER, {
-        "kode": kode,
-        "jenjang": jenjang
-    })
-
-    c1.metric("Jumlah Sekolah", len(g_sek))
-
-    m = peta_dasar()
-
-    for _, r in g_sek.iterrows():
-        folium.CircleMarker(
-            [r.geom.y, r.geom.x],
-            radius=5,
-            color="#1f77b4",
-            fill=True,
-            fill_opacity=0.9,
-            popup=(
-                f"<b>{r['nama']}</b><br>"
-                f"Jenjang: {r.jenjang}<br>"
-                f"Tingkat asal: {r.tingkat_asal}<br>"
-                f"Kecamatan: {r.nama_kec}"
-            )
-        ).add_to(m)
-
-    if len(g_sek):
-        b = g_sek.total_bounds
-        m.fit_bounds([
-            [b[1], b[0]],
-            [b[3], b[2]]
-        ])
-
-    with c2:
-        st_folium(
-            m,
-            height=520,
-            use_container_width=True,
-            returned_objects=[],
-            key="peta_filter"
-        )
-
-    tampilkan_sql(SQL_FILTER)
-    tombol_unduh(g_sek, "sekolah_terfilter")
-
-# ======================================================================= 2. Radius layanan
-with tab[1]:
-    st.markdown("**Klik peta** untuk memilih titik, lalu atur radius. Query: `ST_DWithin(geom, titik, radius)`.")
-    c1, c2 = st.columns([1, 3])
-    radius = c1.slider("Radius (meter)", 250, 5000, 1500, step=250)
-    titik = st.session_state.get(
-    "titik_klik",
-    {"lat": -7.9666, "lng": 112.6326}
-)
-    SQL_RADIUS = "SELECT kategori, nama, jenis, jarak_m, ST_Transform(geom, 4326) AS geom " \
-                 "FROM fn_fasilitas_dalam_radius(:lon, :lat, :r)"
-    hasil = gdf(SQL_RADIUS, {"lon": titik["lng"], "lat": titik["lat"], "r": radius})
-    c1.metric("Sekolah dalam radius", int((hasil.kategori == "Sekolah").sum()))
-    c1.metric("Faskes dalam radius", int((hasil.kategori == "Faskes").sum()))
-    c1.caption(f"Titik: {titik['lat']:.5f}, {titik['lng']:.5f}")
-    m = peta_dasar()
-    folium.Circle([titik["lat"], titik["lng"]], radius=radius, color="#7b3294", fill=True, fill_opacity=.08).add_to(m)
-    folium.Marker([titik["lat"], titik["lng"]], icon=folium.Icon(color="purple")).add_to(m)
-    for _, r in hasil.iterrows():
-        folium.CircleMarker([r.geom.y, r.geom.x], radius=6, fill=True, fill_opacity=.9,
-                            color="#1f77b4" if r.kategori == "Sekolah" else "#d62728",
-                            popup=f"<b>{r['nama']}</b><br>{r.jenis}<br>{r.jarak_m:.0f} m").add_to(m)
-    with c2:
-        out = st_folium(m, height=520, use_container_width=True, returned_objects=["last_clicked"], key="peta_radius")
-    if out and out.get("last_clicked") and out["last_clicked"] != st.session_state.get("titik_klik"):
-        st.session_state["titik_klik"] = out["last_clicked"]
-        st.rerun()
-    st.dataframe(hasil.drop(columns="geom"), width="stretch", hide_index=True)
-    tampilkan_sql(SQL_RADIUS)
-    tombol_unduh(hasil, "fasilitas_dalam_radius")
-
-# ======================================================================= 3. Keterpaparan bahaya
-
-# ======================================================================= 3. Keterpaparan bahaya
-with tab[2]:
-    st.info(
-        "Analisis menampilkan sekolah dan fasilitas kesehatan "
-        "yang beririsan dengan zona permasalahan."
-    )
-
-    c1, c2 = st.columns([1, 3])
-
-    opsi_masalah = df("""
-        SELECT DISTINCT
-            COALESCE(
-                NULLIF(BTRIM(permasalahan), ''),
-                'Tidak ada keterangan'
-            ) AS masalah
-        FROM zona_bahaya
-        ORDER BY masalah
-    """)["masalah"].tolist()
-
-    masalah = c1.selectbox(
-        "Jenis permasalahan",
-        opsi_masalah
-    )
-
-    SQL_ZONA = """
-        SELECT
-            id,
-            COALESCE(
-                NULLIF(BTRIM(permasalahan), ''),
-                'Tidak ada keterangan'
-            ) AS permasalahan,
-            kecamatan,
-            kelurahan,
-            tahun,
-            luas_ha,
-            ST_Transform(geom, 4326) AS geom
-        FROM zona_bahaya
-        WHERE COALESCE(
-            NULLIF(BTRIM(permasalahan), ''),
-            'Tidak ada keterangan'
-        ) = :masalah
-    """
-
-    zona = gdf(SQL_ZONA, {"masalah": masalah})
-
-    SQL_PAPAR = """
-        SELECT
-            kategori,
-            nama,
-            jenis,
-            permasalahan,
-            kode_kec,
-            ST_Transform(geom, 4326) AS geom
-        FROM fn_objek_terpapar(:masalah)
-        ORDER BY kategori, nama
-    """
-
-    papar = gdf(SQL_PAPAR, {"masalah": masalah})
-
-    c1.metric(
-        "Sekolah terpapar",
-        int((papar.kategori == "Sekolah").sum())
-    )
-
-    c1.metric(
-        "Faskes terpapar",
-        int((papar.kategori == "Faskes").sum())
-    )
-
-    c1.metric(
-        "Jumlah zona",
-        len(zona)
-    )
-
-    c1.metric(
-        "Luas zona (ha)",
-        f"{zona.luas_ha.fillna(0).sum():,.1f}".replace(",", ".")
-    )
-
-    m = peta_dasar()
-
-    if len(zona):
-        folium.GeoJson(
-            zona,
-            name="Zona Permasalahan",
-            style_function=lambda f: {
-                "color": "#d62728",
-                "weight": 1,
-                "fillColor": "#ff6666",
-                "fillOpacity": 0.35
-            },
-            tooltip=folium.GeoJsonTooltip(
-                fields=["permasalahan", "kecamatan", "kelurahan", "luas_ha"],
-                aliases=[
-                    "Permasalahan",
-                    "Kecamatan",
-                    "Kelurahan",
-                    "Luas (ha)"
-                ]
-            )
-        ).add_to(m)
-
-    for _, r in papar.iterrows():
-        warna = "blue" if r.kategori == "Sekolah" else "red"
-
-        folium.Marker(
-            [r.geom.y, r.geom.x],
-            tooltip=f"{r['nama']} ({r.kategori})",
-            popup=(
-                f"<b>{r['nama'] or 'Tanpa nama'}</b><br>"
-                f"Kategori: {r.kategori}<br>"
-                f"Jenis: {r.jenis or '-'}<br>"
-                f"Permasalahan: {r.permasalahan}<br>"
-                f"Kode kecamatan: {r.kode_kec or '-'}"
-            ),
-            icon=folium.Icon(color=warna)
-        ).add_to(m)
-
-    with c2:
-        st_folium(
-            m,
-            height=520,
-            use_container_width=True,
-            returned_objects=[],
-            key="peta_bahaya"
-        )
-
-    st.subheader("Daftar objek terpapar")
-    st.dataframe(
-        papar.drop(columns="geom"),
-        use_container_width=True,
-        hide_index=True
-    )
-
-    tampilkan_sql(SQL_ZONA + ";\n" + SQL_PAPAR)
-    tombol_unduh(papar, "objek_terpapar")
-# ======================================================================= 4. Tutupan lahan
-
-# ======================================================================= 4. Tutupan lahan
-with tab[3]:
-    SQL_TL = """
-        SELECT
-            nama_kec,
-            kelas,
-            luas_ha
-        FROM v_tutupan_per_kecamatan
-        ORDER BY nama_kec, kelas
-    """
-
-    tl = df(SQL_TL)
-
-    opsi_kelas = sorted(tl.kelas.dropna().unique().tolist())
-
-    kelas_default = [
-        x for x in ["Sawah", "Permukiman", "Hutan Kota"]
-        if x in opsi_kelas
-    ]
-
-    kelas = st.multiselect(
-        "Kelas tutupan lahan",
-        opsi_kelas,
-        default=kelas_default
-    )
-
-    piv = tl[tl.kelas.isin(kelas)].pivot_table(
-        index="nama_kec",
-        columns="kelas",
-        values="luas_ha",
-        fill_value=0
-    )
-
-    if not piv.empty:
-        st.bar_chart(
-            piv,
-            y_label="Luas (ha)",
-            stack=False
-        )
-        st.dataframe(
-            piv.round(2),
-            use_container_width=True
-        )
-    else:
-        st.warning("Pilih minimal satu kelas tutupan lahan.")
-
-    st.divider()
-    st.subheader("Analisis kedekatan sawah dengan badan sungai")
-
-    SQL_SAWAH = """
-        WITH sawah AS (
-            SELECT ST_Union(geom) AS geom
-            FROM tutupan_lahan
-            WHERE kelas = 'Sawah'
-        ),
-        badan_sungai AS (
-            SELECT ST_Union(ST_Buffer(geom, :jarak)) AS geom
-            FROM tutupan_lahan
-            WHERE kelas = 'Badan Sungai'
-        )
-        SELECT
-            round((ST_Area(sawah.geom) / 10000)::numeric, 2)
-                AS luas_sawah_ha,
-            round((
-                ST_Area(
-                    ST_Intersection(sawah.geom, badan_sungai.geom)
-                ) / 10000
-            )::numeric, 2) AS dekat_air_ha
-        FROM sawah, badan_sungai
-        WHERE sawah.geom IS NOT NULL
-          AND badan_sungai.geom IS NOT NULL
-    """
-
-    jarak = st.slider(
-        "Jarak maksimum dari badan sungai (meter)",
-        100, 2000, 500, step=100
-    )
-
-    r = df(
-        SQL_SAWAH,
-        {"jarak": jarak}
-    ).iloc[0]
-
-    luas_sawah = float(r.luas_sawah_ha or 0)
-    dekat_air = float(r.dekat_air_ha or 0)
-
-    persentase = (
-        100 * dekat_air / luas_sawah
-        if luas_sawah > 0 else 0
-    )
-
-    st.metric(
-        f"Sawah dalam jarak {jarak} m dari badan sungai",
-        f"{dekat_air:,.2f} ha".replace(",", "."),
-        f"{persentase:.1f}% dari {luas_sawah:,.2f} ha".replace(",", ".")
-    )
-
-    st.caption(
-        "Analisis menggunakan buffer poligon kelas Badan Sungai "
-        "pada tabel tutupan_lahan. Hasil menunjukkan kedekatan "
-        "spasial, bukan jarak jaringan aliran sungai."
-    )
-
-    tampilkan_sql(SQL_TL + ";\n" + SQL_SAWAH)
-
-    st.download_button(
-        "⬇️ CSV tutupan per kecamatan",
-        tl.to_csv(index=False).encode("utf-8"),
-        "tutupan_per_kecamatan.csv",
-        "text/csv"
-    )
-
-# ======================================================================= 5. Ringkasan kecamatan
-
-# ======================================================================= 5. Ringkasan kecamatan
-with tab[4]:
-    SQL_RINGKASAN = """
-        SELECT
-            kode_kec,
-            nama_kec,
-            luas_km2,
-            jumlah_penduduk,
-            kepadatan_jiwa_km2,
-            jumlah_sekolah,
-            jumlah_faskes,
-            penduduk_per_faskes,
-            ST_Transform(geom, 4326) AS geom
-        FROM v_ringkasan_kecamatan
-        ORDER BY nama_kec
-    """
-
-    rk = gdf(SQL_RINGKASAN)
-
-    indikator_opsi = {
-        "Jumlah penduduk": "jumlah_penduduk",
-        "Kepadatan penduduk (jiwa/km²)": "kepadatan_jiwa_km2",
-        "Jumlah sekolah": "jumlah_sekolah",
-        "Jumlah fasilitas kesehatan": "jumlah_faskes",
-        "Penduduk per fasilitas kesehatan": "penduduk_per_faskes"
-    }
-
-    label = st.selectbox(
-        "Indikator",
-        list(indikator_opsi.keys())
-    )
-
-    indikator = indikator_opsi[label]
-
-    m = folium.Map(
-        location=PUSAT,
-        zoom_start=11,
-        tiles="OpenStreetMap",
-        control_scale=True
-    )
-
-    folium.Choropleth(
-        geo_data=rk,
-        data=rk.drop(columns="geom"),
-        columns=["kode_kec", indikator],
-        key_on="feature.properties.kode_kec",
-        fill_color="YlOrRd",
-        fill_opacity=0.75,
-        line_opacity=0.6,
-        legend_name=label,
-        nan_fill_color="lightgray"
-    ).add_to(m)
-
-    folium.GeoJson(
-        rk,
-        name="Batas Kecamatan",
-        style_function=lambda f: {
-            "fillOpacity": 0,
-            "color": "#444444",
-            "weight": 1
-        },
-        tooltip=folium.GeoJsonTooltip(
-            fields=["nama_kec", indikator],
-            aliases=["Kecamatan", label]
-        )
-    ).add_to(m)
-
-    folium.LayerControl(collapsed=False).add_to(m)
-
-    st_folium(
-        m,
-        height=480,
-        use_container_width=True,
-        returned_objects=[],
-        key="peta_ringkas"
-    )
-
-    st.subheader("Tabel Ringkasan Kecamatan")
-
-    st.dataframe(
-        rk.drop(columns="geom"),
-        use_container_width=True,
-        hide_index=True
-    )
-
-    tampilkan_sql(SQL_RINGKASAN)
-
-    st.info(
-        "Jumlah fasilitas kesehatan saja belum cukup untuk "
-        "menilai kecukupan layanan. Analisis lebih lanjut "
-        "memerlukan data kapasitas fasilitas dan populasi."
-    )
-
-# ======================================================================= 6. Katalog metadata
-
-# ======================================================================= 6. Katalog metadata
-with tab[5]:
-    SQL_META = """
-        SELECT *
-        FROM dataset_metadata
-        ORDER BY dataset_id
-    """
-
-    meta = df(SQL_META)
-
-    kolom_tampil = [
-        "dataset_id",
-        "judul",
-        "nama_tabel",
-        "tipe_geometri",
-        "tahun_data",
-        "lisensi"
-    ]
-
-    st.subheader("Katalog Dataset")
-
-    st.dataframe(
-        meta[kolom_tampil],
-        use_container_width=True,
-        hide_index=True
-    )
-
-    pilihan = {
-        f"{row.dataset_id} — {row.judul}": row.dataset_id
-        for _, row in meta.iterrows()
-    }
-
-    pilih = st.selectbox(
-        "Pilih dataset untuk melihat metadata",
-        list(pilihan.keys())
-    )
-
-    dataset_id = pilihan[pilih]
-    d = meta[meta.dataset_id == dataset_id].iloc[0]
-
-    st.subheader(str(d.judul))
-    st.write(d.abstrak if pd.notna(d.abstrak) else "Tidak tersedia.")
-
-    elemen = [
-        "Produsen",
-        "Kontak",
-        "Tahun data",
-        "Tanggal rilis",
-        "Periode pembaruan",
-        "CRS",
-        "Skala/resolusi",
-        "Format distribusi",
-        "Kualitas",
-        "Lisensi",
-        "Atribusi",
-        "Batasan penggunaan",
-        "Layanan WMS",
-        "Layanan WFS"
-    ]
-
-    nilai = [
-        d.produsen,
-        d.kontak,
-        d.tahun_data,
-        d.tanggal_rilis,
-        f"EPSG:{d.crs_epsg}" if pd.notna(d.crs_epsg) else None,
-        d.skala_resolusi,
-        d.format_distribusi,
-        d.kualitas_catatan,
-        d.lisensi,
-        d.atribusi,
-        d.batasan_penggunaan,
-        d.layanan_wms,
-        d.layanan_wfs
-    ]
-
-    # Tambahkan metadata ke dalam tabel detail.
-    nilai = [
-        d.produsen,
-        d.kontak,
-        d.tahun_data,
-        d.tanggal_rilis,
-        d.periode_pembaruan,
-        f"EPSG:{d.crs_epsg}" if pd.notna(d.crs_epsg) else None,
-        d.skala_resolusi,
-        d.format_distribusi,
-        d.kualitas_catatan,
-        d.lisensi,
-        d.atribusi,
-        d.batasan_penggunaan,
-        d.layanan_wms,
-        d.layanan_wfs
-    ]
-
-    st.table(
-        pd.DataFrame({
-            "Elemen": elemen,
-            "Nilai": [
-                str(v) if pd.notna(v) and str(v).strip() else "-"
-                for v in nilai
-            ]
-        })
-    )
-
-    st.download_button(
-        "⬇️ Unduh Metadata (JSON)",
-        json.dumps(
-            d.dropna().to_dict(),
-            default=str,
-            indent=2,
-            ensure_ascii=False
-        ).encode("utf-8"),
-        f"{dataset_id}.json",
-        "application/json"
-    )
-
-    tampilkan_sql(SQL_META)
+def titik(m,data,warna,kolom,fields):
+    if data.empty:
+        return
+    objek=fitur(data)
+    keys=list(fields)
+    for f in objek["features"]:
+        props=f["properties"]
+        for k in keys:
+            props[k]=html(props.get(k)).replace("`","&#96;").replace("$","&#36;")
+    def style(f):
+        return {"fillColor":warna.get(f["properties"][kolom],"#b0b9c0"),
+                "color":"#12171b","weight":1,"fillOpacity":.92,"radius":5}
+    folium.GeoJson(objek,name="Lokasi",marker=folium.CircleMarker(radius=5,fill=True),
+              style_function=style,highlight_function=lambda f:{"weight":2,"color":"#fff"},
+              tooltip=folium.GeoJsonTooltip(fields=keys,aliases=list(fields.values())),
+              popup=folium.GeoJsonPopup(fields=keys,aliases=list(fields.values()))).add_to(m)
+
+def tampil(m,key,klik=False):
+    folium.LayerControl(position="topright",collapsed=True).add_to(m)
+    return st_folium(m,key=key,height=510,use_container_width=True,
+                     returned_objects=["last_clicked"] if klik else [])
+
+def sekolah(kec):
+    kiri,kanan=st.columns([1,2.7],gap="large")
+    with kiri:
+        sub("Sebaran sekolah")
+        pilih=st.selectbox("Kecamatan",["Semua kecamatan"]+kec.nama_kec.tolist(),key="wilayah")
+        pilih_kec=kec if pilih=="Semua kecamatan" else kec[kec.nama_kec==pilih]
+        kode=None if pilih=="Semua kecamatan" else str(pilih_kec.iloc[0].kode_kec)
+        opsi=df("SELECT DISTINCT jenjang FROM sekolah WHERE jenjang IS NOT NULL ORDER BY jenjang").jenjang.tolist()
+        opsi=sorted(opsi,key=lambda s:list(LEVELS).index(s) if s in LEVELS else 99)
+        st.session_state.setdefault("jenjang",opsi)
+        jenjang=st.multiselect("Jenjang",opsi,key="jenjang")
+        cari=st.text_input("Cari sekolah",placeholder="Ketik nama sekolah",key="cari").strip()
+        params={"kode":kode,"jenjang":jenjang}
+        data=gdf(SQL_SEK,params)
+        if cari:
+            data=data[data.nama.str.contains(cari,case=False,na=False,regex=False)]
+        st.metric("Sekolah sesuai filter",angka(len(data)))
+        if jenjang:
+            batang({k:int((data.jenjang==k).sum()) for k in opsi if k in jenjang},LEVELS)
+        if data.empty:
+            st.info("Tidak ada hasil. Pilih jenjang atau ubah kata pencarian.")
+        unduh(data,"sekolah_terfilter")
+    with kanan:
+        m=peta(kec,kode)
+        titik(m,data,LEVELS,"jenjang",{"nama":"Sekolah","jenjang":"Jenjang",
+                    "tingkat_asal":"Tingkat asal","nama_kec":"Kecamatan"})
+        batas_peta(m,data if cari and len(data)>0 else pilih_kec)
+        tampil(m,"sekolah")
+        st.caption("Klik titik untuk detail sekolah. Gunakan ikon lapisan di kanan atas untuk mengganti peta dasar.")
+    tabel(data,"Daftar sekolah")
+    sql_info(SQL_SEK,params)
+
+def radius_layanan(kec):
+    kiri,kanan=st.columns([1,2.7],gap="large")
+    with kiri:
+        sub("Radius layanan")
+        st.caption("Klik peta untuk memindahkan pusat pencarian.")
+        st.session_state.setdefault("radius",1500)
+        radius=st.slider("Radius (meter)",250,5000,step=250,key="radius")
+        if st.button("Kembali ke titik awal",icon=":material/my_location:"):
+            st.session_state.pusat=PUSAT
+            st.session_state.reset_id=st.session_state.get("reset_id",0)+1
+        lat,lon=st.session_state.get("pusat",PUSAT)
+        params={"lat":lat,"lon":lon,"r":radius}
+        data=gdf(SQL_RADIUS,params)
+        st.metric("Fasilitas dalam radius",angka(len(data)))
+        batang({k:int((data.kategori==k).sum()) for k in FASILITAS},FASILITAS)
+        st.caption(f"Pusat · {lat:.5f}, {lon:.5f} (WGS 84)")
+        if data.empty:
+            st.info("Belum ada fasilitas di area ini. Geser titik atau perbesar radius.")
+        unduh(data,"fasilitas_dalam_radius")
+    with kanan:
+        m=peta(kec)
+        folium.Circle([lat,lon],radius=radius,color=LIME,weight=2,fill=True,
+                      fill_opacity=.08,dash_array="7 4").add_to(m)
+        titik(m,data,FASILITAS,"kategori",{"nama":"Nama","kategori":"Kategori",
+                            "jenis":"Jenis","jarak_m":"Jarak (m)"})
+        folium.CircleMarker([lat,lon],radius=8,color="#182018",weight=3,
+                            fill=True,fill_color=LIME,fill_opacity=1,tooltip="Pusat pencarian").add_to(m)
+        delta=radius/109000
+        m.fit_bounds([[lat-delta,lon-delta],[lat+delta,lon+delta]],padding=(26,26))
+        out=tampil(m,"radius_"+str(st.session_state.get("reset_id",0)),True)
+        click=(out or {}).get("last_clicked")
+        if click:
+            pos=tuple(round(click[k],7) for k in ("lat","lng"))
+            if pos!=(lat,lon):
+                if -9<pos[0]<-7 and 111<pos[1]<114:
+                    st.session_state.pusat=pos
+                    st.rerun()
+                else:
+                    st.warning("Pilih titik di sekitar Malang.")
+        st.caption("Jarak dihitung dari titik pusat dalam garis lurus, bukan melalui jaringan jalan.")
+    tabel(data,"Fasilitas berdasarkan jarak")
+    sql_info(SQL_RADIUS,params)
+
+def bahaya(kec):
+    opsi=df(SQL_MASALAH).masalah.tolist()
+    if not opsi:
+        st.info("Data zona belum tersedia.")
+        return
+    kiri,kanan=st.columns([1,2.7],gap="large")
+    with kiri:
+        sub("Keterpaparan bahaya")
+        masalah=st.selectbox("Jenis permasalahan",opsi,key="masalah")
+        params={"masalah":masalah}
+        zona=gdf(SQL_ZONA,params)
+        data=gdf(SQL_PAPAR,params)
+        st.metric("Jumlah zona",angka(len(zona)))
+        st.metric("Total luas zona",angka(zona.luas_ha.sum(min_count=1),2)+" ha")
+        st.caption("Fasilitas yang beririsan dengan zona terpilih")
+        batang({k:int((data.kategori==k).sum()) for k in FASILITAS},FASILITAS)
+        unduh(data,"objek_terpapar")
+    with kanan:
+        m=peta(kec)
+        if not zona.empty:
+            folium.GeoJson(fitur(zona),name="Zona bahaya",
+                style_function=lambda f:{"fillColor":"#ffad42","color":"#ffad42","weight":1.6,"fillOpacity":.34},
+                tooltip=folium.GeoJsonTooltip(fields=["permasalahan","kecamatan","kelurahan","luas_ha"],
+                        aliases=["Masalah","Kecamatan","Kelurahan","Luas (ha)"])).add_to(m)
+        titik(m,data,FASILITAS,"kategori",{"nama":"Nama","kategori":"Kategori","jenis":"Jenis",
+                        "permasalahan":"Masalah","kode_kec":"Kode kecamatan"})
+        batas_peta(m,zona if len(zona) else kec)
+        tampil(m,"bahaya")
+        legenda({"Zona bahaya":"#ffad42",**FASILITAS})
+    tabel(data,"Daftar objek terpapar")
+    sql_info(SQL_ZONA+";\n"+SQL_PAPAR,params)
+
+def lahan(kec):
+    total=df(SQL_TL)
+    opsi=sorted(total.kelas.dropna().unique().tolist())
+    default=[v for v in ["Sawah","Permukiman","Hutan Kota"] if v in opsi]
+    a,b=st.columns([1.85,1],gap="large")
+    with a:
+        sub("Tutupan per kecamatan","Luas dalam hektare")
+        st.session_state.setdefault("tutupan",default or opsi[:3])
+        kelas=st.multiselect("Kelas tutupan lahan",opsi,key="tutupan")
+        data=total[total.kelas.isin(kelas)]
+        if data.empty:
+            st.info("Pilih minimal satu kelas tutupan lahan.")
+        else:
+            piv=data.pivot_table(index="nama_kec",columns="kelas",values="luas_ha",
+                                 aggfunc="sum",fill_value=0).rename_axis("Kecamatan")
+            st.bar_chart(piv,y_label="Luas (ha)",stack=False,height=330)
+            st.dataframe(piv.round(2),**lebar(st.dataframe))
+            st.download_button("CSV kelas terpilih",csv_bytes(data),"tutupan_per_kecamatan.csv",
+                               "text/csv",icon=":material/download:",on_click="ignore")
+    with b:
+        sub("Sawah di dekat sungai")
+        st.session_state.setdefault("jarak",500)
+        jarak=st.slider("Jarak maksimum dari badan sungai (m)",100,2000,step=100,key="jarak")
+        hasil=df(SQL_SAWAH,{"jarak":jarak})
+        if hasil.empty or hasil.iloc[0].isna().any() or hasil.iloc[0].luas_sawah_ha<=0:
+            st.info("Data sawah atau badan sungai belum lengkap.")
+        else:
+            luas,dekat=map(float,hasil.iloc[0][["luas_sawah_ha","dekat_air_ha"]])
+            pct=dekat/luas
+            st.metric(f"Luas dalam jarak {angka(jarak)} m",angka(dekat,2)+" ha")
+            st.progress(min(1.,max(0.,pct)))
+            st.write(f"**{angka(pct*100,1)}%** dari {angka(luas,2)} ha sawah di Kota Malang.")
+        st.caption("Analisis memakai zona penyangga poligon badan sungai untuk seluruh kota. Pilihan kelas pada grafik tidak mengubah hasil ini.")
+    sql_info(SQL_TL+";\n"+SQL_SAWAH,{"jarak":jarak})
+
+def ringkasan(kec):
+    data=gdf(SQL_RINGKAS)
+    opsi={"Jumlah penduduk":"jumlah_penduduk","Kepadatan (jiwa/km²)":"kepadatan_jiwa_km2",
+          "Jumlah sekolah":"jumlah_sekolah","Jumlah fasilitas kesehatan":"jumlah_faskes",
+          "Penduduk per fasilitas kesehatan":"penduduk_per_faskes"}
+    a,b=st.columns([1,2.7],gap="large")
+    with a:
+        sub("Profil kecamatan")
+        label=st.selectbox("Indikator",list(opsi),key="indikator")
+        col=opsi[label]
+        nilai=pd.to_numeric(data[col],errors="coerce")
+        if nilai.dropna().empty:
+            st.info("Indikator ini belum memiliki data.")
+            return
+        low,high=nilai.min(),nilai.max()
+        pal=["#154f69","#227d86","#3ab297","#8bd783","#d9fd64"]
+        def scale(v):
+            if pd.isna(v):
+                return "#92989f"
+            return pal[round((float(v)-low)*4/(high-low))] if high>low else pal[2]
+        for i in nilai.sort_values(ascending=False,na_position="last").index:
+            v=nilai[i]
+            n=angka(v,1 if col in ("kepadatan_jiwa_km2","penduduk_per_faskes") else 0)
+            st.html(f'<div class="sg-bar-label"><i style="background:{scale(v)}"></i>{html(data.loc[i,"nama_kec"])}<b>{n}</b></div>')
+        st.caption("Warna semakin terang menunjukkan nilai yang lebih tinggi. Abu-abu berarti data kosong.")
+        unduh(data,"ringkasan_kecamatan")
+    with b:
+        m=peta(kec,garis=False)
+        gj=fitur(data)
+        for f in gj["features"]:
+            v=f["properties"][col]
+            f["properties"]["warna"]=scale(float(v) if v is not None else None)
+        folium.GeoJson(gj,name=label,style_function=lambda f:{"color":"#cbd8db","weight":1.2,
+            "fillColor":f["properties"]["warna"],"fillOpacity":.83},
+            tooltip=folium.GeoJsonTooltip(fields=["nama_kec",col],aliases=["Kecamatan",label])).add_to(m)
+        batas_peta(m,data)
+        tampil(m,"ringkas_"+col)
+    st.caption("Kecukupan layanan kesehatan juga bergantung pada kapasitas setiap fasilitas dan kebutuhan penduduk.")
+    tabel(data,"Tabel ringkasan kecamatan")
+    sql_info(SQL_RINGKAS)
+
+def layanan(raw):
+    """Tampilkan hanya URL web publik. Tidak memanggil alamat yang tersimpan."""
+    if pd.isna(raw) or not str(raw).strip():
+        return "Belum tersedia"
+    try:
+        parsed=urlsplit(str(raw).strip())
+        host=(parsed.hostname or "").lower().rstrip(".")
+        if parsed.scheme not in ("http","https") or not host or parsed.username or parsed.password:
+            return "Alamat perlu diperiksa"
+        lokal=host=="localhost" or host.endswith((".localhost",".local",".internal"))
+        try:
+            lokal=lokal or not ip_address(host).is_global
+        except ValueError:
+            lokal=lokal or "." not in host
+        if lokal:
+            base=os.getenv("GEOSERVER_BASE_URL","").strip().rstrip("/")
+            if not base or not parsed.path.startswith("/geoserver/"):
+                return "Hanya tersedia di jaringan lokal"
+            public=urlsplit(base)
+            if public.scheme!="https" or not public.hostname or public.username or public.password or public.query or public.fragment:
+                return "Periksa GEOSERVER_BASE_URL"
+            return urlunsplit(("https",public.netloc,public.path+parsed.path[len("/geoserver"):],parsed.query,""))
+        return parsed.geturl()
+    except ValueError:
+        return "Alamat perlu diperiksa"
+
+def katalog(kec):
+    meta=df(SQL_META).copy()
+    if meta.empty:
+        st.info("Belum ada metadata.")
+        return
+    for c in ("layanan_wms","layanan_wfs","layanan_wcs"):
+        if c in meta:
+            meta[c]=meta[c].map(layanan)
+    sub("Katalog dataset",f"{len(meta)} dataset")
+    a,b=st.columns([1.45,1],gap="large")
+    with a:
+        st.dataframe(meta[["dataset_id","judul","nama_tabel","tipe_geometri","tahun_data","lisensi"]],
+                hide_index=True,**lebar(st.dataframe))
+        st.download_button("CSV katalog",csv_bytes(meta),"katalog_sigma.csv","text/csv",
+                           icon=":material/download:",on_click="ignore")
+    with b:
+        ops={r.dataset_id:f"{r.dataset_id} · {r.judul}" for r in meta.itertuples()}
+        kode=st.selectbox("Pilih dataset",list(ops),format_func=ops.get,key="dataset")
+        d=meta[meta.dataset_id==kode].iloc[0]
+        st.write(bersih(d.get("abstrak")))
+        fields={"produsen":"Produsen","kontak":"Kontak","tahun_data":"Tahun data",
+                "tanggal_rilis":"Tanggal rilis","periode_pembaruan":"Pembaruan","crs_epsg":"CRS",
+                "skala_resolusi":"Skala / resolusi","format_distribusi":"Format","kualitas_catatan":"Kualitas",
+                "lisensi":"Lisensi","atribusi":"Atribusi","batasan_penggunaan":"Batasan"}
+        detail={}
+        for c,n in fields.items():
+            val=bersih(d.get(c))
+            if c in ("tahun_data","crs_epsg"):
+                val=val.removesuffix(".0")
+            detail[n]="EPSG:"+val if c=="crs_epsg" and val!="—" else val
+        st.table(pd.DataFrame({"Elemen":list(detail),"Nilai":list(detail.values())}))
+        for c in ("layanan_wms","layanan_wfs","layanan_wcs"):
+            if c not in meta:
+                continue
+            url=d[c]
+            nama=c[-3:].upper()
+            if url.startswith(("http://","https://")):
+                st.link_button("Buka "+nama,url,icon=":material/open_in_new:")
+            else:
+                st.caption(f"{nama} · {url}")
+        payload=d.to_json(force_ascii=False,date_format="iso",indent=2)
+        st.download_button("Metadata JSON",payload.encode("utf-8"),str(kode)+".json",
+                           "application/json",icon=":material/download:",on_click="ignore")
+    sql_info(SQL_META)
+
+def main():
+    try:
+        try:
+            total=df(SQL_TOTAL).iloc[0]
+        except ProgrammingError:
+            # Beberapa versi skema praktikum memakai nama tabel faskes berbeda.
+            total=df(SQL_TOTAL.replace("count(*) FROM fasilitas_kesehatan",
+                                       "sum(jumlah_faskes) FROM v_ringkasan_kecamatan")).iloc[0]
+        if st.query_params.get("view") != "peta":
+            beranda(total)
+            return
+        judul(total)
+        halaman=[sekolah,radius_layanan,bahaya,lahan,ringkasan,katalog]
+        # Menu aktif saja yang memanggil PostGIS. Pertahankan filter antarhalaman.
+        for key in ("wilayah","jenjang","cari","radius","masalah","tutupan","jarak","indikator","dataset"):
+            if key in st.session_state:
+                st.session_state[key]=st.session_state[key]
+        if "on_change" in inspect.signature(st.tabs).parameters:
+            tabs=st.tabs(NAV,key="navigasi",on_change="rerun")
+            idx=next((i for i,t in enumerate(tabs) if t.open),0)
+            tempat=tabs[idx]
+        else:
+            pilih=st.radio("Menu",NAV,horizontal=True,label_visibility="collapsed")
+            idx=NAV.index(pilih)
+            tempat=st.container()
+        with tempat:
+            kec=gdf(SQL_KEC) if idx in (0,1,2) else None
+            halaman[idx](kec)
+        st.html('<div class="sg-foot">Geoportal Kota Malang &nbsp; / &nbsp; Infrastruktur Informasi Geospasial · Teknik Geomatika ITS</div>')
+    except SQLAlchemyError as exc:
+        st.error("Data belum bisa dimuat. Periksa koneksi Neon dan ketersediaan tabel untuk menu ini.")
+        st.caption("Jenis kesalahan: "+type(exc).__name__)
+        if st.button("Coba lagi"):
+            st.rerun()
+
+if __name__=="__main__":
+    main()
