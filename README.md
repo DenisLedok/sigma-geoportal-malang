@@ -1,246 +1,232 @@
-# Mini Geoportal Kota Malang
+# SIGMA Geoportal Kota Malang
 
-## Kelompok 10 — Infrastruktur Informasi Geospasial
+**Mini Geoportal Kota Malang** adalah aplikasi Sistem Informasi Geografis berbasis web untuk menampilkan, mengeksplorasi, dan menganalisis informasi geospasial Kota Malang. Aplikasi dikembangkan menggunakan Python dan Streamlit, dengan PostgreSQL/PostGIS sebagai basis data spasial serta Folium untuk visualisasi peta interaktif.
 
-**Mata kuliah:** Infrastruktur Informasi Geospasial (CM234971)  
-**Departemen:** Teknik Geomatika, Institut Teknologi Sepuluh Nopember (ITS)
+Proyek ini disusun oleh **Kelompok 10** untuk mata kuliah **Infrastruktur Informasi Geospasial (CM234971)**, Departemen Teknik Geomatika, Institut Teknologi Sepuluh Nopember (ITS).
 
-### Anggota Kelompok
+## Anggota Kelompok
 
-|No.|Nama|NRP|Peran|
-|-:|-|-|-|
-|1|Adella Faizah Rihaadatul Aisy|5016231010|Anggota|
-|2|Anggun Citra Ramadhani|5016231038|Anggota|
-|3|Intan Nur Fadhilla|5016231116|Anggota|
-|4|Yuditya Denis Fitran Syah|5016241056|Anggota|
-|5|Arya Agung Suryokusumo|5016241066|Anggota|
+| No. | Nama | NRP |
+|---:|---|---:|
+| 1 | Adella Faizah Rihaadatul Aisy | 5016231010 |
+| 2 | Anggun Citra Ramadhani | 5016231038 |
+| 3 | Intan Nur Fadhilla | 5016231116 |
+| 4 | Yuditya Denis Fitran Syah | 5016241056 |
+| 5 | Arya Agung Suryokusumo | 5016241066 |
 
-\---
+## Fitur Aplikasi
 
-## 1\. Ringkasan
+Aplikasi memiliki halaman beranda dan enam modul utama. Setiap modul mengambil data dari PostgreSQL/PostGIS sesuai kebutuhan analisis.
 
-Mini Geoportal Kota Malang dikembangkan untuk menyediakan akses dan visualisasi informasi geospasial wilayah Kota Malang. Data yang dikelola mencakup batas kecamatan, jaringan jalan, fasilitas pendidikan, fasilitas kesehatan, zona bahaya, tutupan lahan, dan data elevasi.
+| Modul | Fungsi |
+|---|---|
+| **Peta & Filter** | Menampilkan sebaran sekolah pada peta, memfilter kecamatan dan jenjang pendidikan, serta mencari fasilitas. |
+| **Radius Layanan** | Menemukan fasilitas di sekitar titik koordinat berdasarkan radius yang ditentukan dan menampilkan jaraknya. |
+| **Keterpaparan Bahaya** | Menampilkan zona bahaya berdasarkan jenis permasalahan dan mengidentifikasi objek yang berada di area terdampak. |
+| **Tutupan Lahan** | Membandingkan luas kelas tutupan lahan antarkecamatan dan menganalisis area sawah di sekitar badan sungai. |
+| **Ringkasan Kecamatan** | Menyajikan indikator luas wilayah, jumlah dan kepadatan penduduk, sekolah, serta fasilitas kesehatan dalam bentuk peta dan tabel. |
+| **Katalog Metadata** | Menampilkan informasi dataset, sumber, tahun, CRS, lisensi, batasan penggunaan, serta tautan layanan geospasial jika tersedia. |
 
-Geoportal ditujukan bagi masyarakat, mahasiswa, analis GIS, dan instansi yang membutuhkan informasi spasial untuk eksplorasi data serta mendukung analisis wilayah. Aplikasi menyediakan antarmuka peta berbasis web, sedangkan GeoServer menyediakan layanan geospasial standar agar data dapat diakses melalui perangkat lunak GIS seperti QGIS.
+Aplikasi juga menyediakan unduhan data hasil tampilan dalam format CSV dan metadata terpilih dalam format JSON.
 
-## 2\. Arsitektur
+## Teknologi
 
-Alur umum sistem:
+| Teknologi | Peran |
+|---|---|
+| Python | Bahasa pemrograman aplikasi |
+| Streamlit | Antarmuka aplikasi web |
+| PostgreSQL | Pengelolaan basis data |
+| PostGIS | Penyimpanan dan pemrosesan data spasial |
+| GeoPandas dan Pandas | Pengolahan data spasial dan tabular |
+| Folium dan Streamlit-Folium | Peta interaktif |
+| SQLAlchemy dan Psycopg | Koneksi aplikasi ke PostgreSQL |
+| GeoServer | Publikasi layanan geospasial OGC, jika dikonfigurasi |
 
-```text
-Sumber data geospasial
-        |
-        v
-Pemeriksaan dan validasi data
-        |
-        v
-PostgreSQL + PostGIS
-        |
-        +--------------------------+
-        |                          |
-        v                          v
-Aplikasi Streamlit             GeoServer
-        |                       WMS/WFS/WCS
-        |                          |
-        +-------------+------------+
-                      |
-                      v
-          Pengguna / QGIS / browser
-```
+## Arsitektur Sistem
 
-### Komponen sistem
+Alur kerja aplikasi secara ringkas:
 
-|Komponen|Fungsi|
-|-|-|
-|PostgreSQL|Sistem manajemen basis data|
-|PostGIS|Menyimpan, mengelola, dan memproses data spasial|
-|Python|Bahasa pemrograman aplikasi dan pengujian layanan|
-|Streamlit|Menyediakan antarmuka aplikasi Geoportal|
-|GeoPandas dan Pandas|Pengolahan data tabular dan geospasial|
-|Folium dan Streamlit-Folium|Visualisasi peta interaktif|
-|GeoServer|Menerbitkan layanan geospasial OGC|
-|QGIS|Mengakses dan memeriksa layer melalui layanan OGC|
+1. Data spasial dan tabular disiapkan serta diperiksa.
+2. Data disimpan dan dikelola di PostgreSQL dengan ekstensi PostGIS.
+3. Aplikasi Streamlit mengirim kueri SQL ke basis data melalui modul `db.py`.
+4. Hasil kueri diolah menggunakan Pandas atau GeoPandas.
+5. Hasil analisis ditampilkan sebagai peta, tabel, grafik, dan indikator pada aplikasi.
 
-## 3\. Kebutuhan Perangkat Lunak
+GeoServer merupakan komponen publikasi layanan OGC yang terpisah dari proses utama aplikasi. Fitur inti SIGMA mengambil data langsung dari PostgreSQL/PostGIS. Tautan WMS, WFS, atau WCS pada katalog ditampilkan apabila alamat layanan tersedia di metadata dan telah dikonfigurasi dengan benar.
 
-|Perangkat lunak|Versi yang digunakan|
-|-|-|
-|PostgreSQL|16.16|
-|PostGIS|Perlu diisi sesuai versi yang terpasang|
-|GeoServer|Perlu diisi sesuai versi yang terpasang|
-|Python|3.12|
-|Streamlit|Perlu diisi sesuai versi yang terpasang|
-|GeoPandas|Perlu diisi sesuai versi yang terpasang|
-|Pandas|Perlu diisi sesuai versi yang terpasang|
-|Folium|Perlu diisi sesuai versi yang terpasang|
-|Streamlit-Folium|Perlu diisi sesuai versi yang terpasang|
-|SQLAlchemy|Perlu diisi sesuai versi yang terpasang|
-|Psycopg|Perlu diisi sesuai versi yang terpasang|
-|QGIS|Perlu diisi sesuai versi yang terpasang|
-
-Paket Python yang digunakan aplikasi tercantum di `requirements.txt`.
-
-## 4\. Cara Menjalankan (Dari Nol)
-
-### 4.1. Persiapan perangkat lunak
-
-Pastikan PostgreSQL 16, PostGIS, GeoServer, dan Python sudah terpasang. Pastikan layanan PostgreSQL dan GeoServer dapat dijalankan.
-
-### 4.2. Menyiapkan basis data
-
-Nama basis data yang digunakan:
+## Struktur Repository
 
 ```text
-geoportal\_saya
+sigma-geoportal-malang/
+├── app.py                  # Halaman dan logika utama aplikasi Streamlit
+├── db.py                   # Konfigurasi koneksi dan fungsi akses database
+├── requirements.txt        # Dependensi Python
+├── .gitignore              # Daftar file yang tidak disertakan Git
+├── .streamlit/
+│   └── secrets.toml        # Konfigurasi rahasia lokal (tidak di-commit)
+├── assets/
+│   └── malang.webp         # Gambar untuk tampilan beranda
+├── data/
+│   ├── raw/
+│   │   ├── vector/         # Data spasial vektor
+│   │   ├── raster/         # Data raster
+│   │   └── tabular/        # Data tabular dan metadata
+│   └── qgis/               # Proyek QGIS
+├── database/               # Berkas pendukung database
+├── docs/                   # Dokumentasi, diagram, dan panduan
+└── archive/                # Arsip berkas proyek
 ```
 
-Jika tersedia berkas backup basis data, buat basis data dan pulihkan backup dengan perintah berikut. Sesuaikan nama dan lokasi berkas backup dengan berkas yang benar-benar tersedia.
+Berkas data berukuran besar dan cadangan database tidak harus disimpan di GitHub. Perhatikan aturan pada `.gitignore` sebelum menambahkan data baru ke repository.
 
-```cmd
-createdb -U postgres geoportal\_saya
-pg\_restore -U postgres -d geoportal\_saya "lokasi\\database\\backup.dump"
+## Persyaratan
+
+- Python 3.10 atau lebih baru. Disarankan menggunakan versi Python yang sama dengan lingkungan pengembangan.
+- PostgreSQL dengan ekstensi PostGIS.
+- Akses ke database yang berisi tabel, view, dan fungsi yang digunakan aplikasi.
+- Koneksi internet untuk memasang dependensi dan mengakses layanan peta dasar.
+
+Daftar pustaka paket Python terdapat pada `requirements.txt`.
+
+## Menjalankan Aplikasi di Komputer Lokal
+
+### 1. Unduh repository
+
+Clone repository dan masuk ke folder proyek:
+
+```powershell
+git clone https://github.com/DenisLedok/sigma-geoportal-malang.git
+cd sigma-geoportal-malang
 ```
 
-Jika basis data sudah tersedia dan berisi data praktikum, langkah pemulihan tidak perlu dilakukan ulang.
+Jika repository sudah tersedia di komputer, pastikan berada pada folder utama proyek yang memuat `app.py`, `db.py`, dan `requirements.txt`.
 
-### 4.3. Mengatur koneksi database
+### 2. Buat lingkungan Python
 
-Aplikasi membaca konfigurasi database dari environment variables atau Streamlit Secrets. Untuk menjalankan secara lokal, buat file `.streamlit/secrets.toml` di root repository dengan format berikut:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Jika PowerShell memblokir aktivasi lingkungan, jalankan perintah berikut hanya untuk sesi terminal saat ini, lalu aktifkan kembali:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Pasang dependensi
+
+```powershell
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+### 4. Atur koneksi database
+
+Buat file bernama `.streamlit/secrets.toml` di dalam folder proyek. Jika folder `.streamlit` belum tersedia, buat terlebih dahulu.
+
+Untuk PostgreSQL lokal, gunakan format berikut dan sesuaikan nilainya dengan konfigurasi database:
 
 ```toml
 [postgresql]
 host = "localhost"
 port = 5432
 username = "postgres"
-password = "ISI_PASSWORD_POSTGRES"
+password = "PASSWORD_POSTGRES_ANDA"
 database = "geoportal_saya"
 ```
 
-Ganti nilai contoh sesuai konfigurasi PostgreSQL milik pengguna. File `secrets.toml` tidak boleh diunggah ke GitHub dan telah dikecualikan melalui `.gitignore`.
+Untuk database cloud seperti Neon, isi `host`, `port`, `username`, `password`, dan `database` menggunakan detail koneksi yang diberikan penyedia database. Gunakan host dan port dari panel koneksi database, bukan `localhost`.
 
-Untuk deployment Streamlit, masukkan konfigurasi yang sama melalui menu **App settings → Secrets**. Jangan menaruh password database di `app.py`, `db.py`, README, atau file yang di-commit. Modul `db.py` mendukung format bagian `[postgresql]` maupun environment variables dengan nama `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, dan `PGDATABASE`.
+Modul `db.py` membaca konfigurasi dari environment variables atau Streamlit Secrets. Untuk koneksi ke host selain `localhost`, `127.0.0.1`, atau `::1`, koneksi SSL diwajibkan oleh konfigurasi aplikasi.
 
-### 4.4. Menjalankan GeoServer
+**Keamanan:** jangan mengunggah `.streamlit/secrets.toml`, password, connection string, atau file cadangan database ke GitHub. File rahasia lokal telah dicantumkan dalam `.gitignore`.
 
-1. Jalankan layanan GeoServer.
-2. Buka halaman GeoServer melalui browser:
+### 5. Jalankan aplikasi
 
-   `http://localhost:8080/geoserver/web`
-
-3. Masuk menggunakan akun GeoServer.
-4. Pastikan workspace `iig` dan data store yang terhubung ke basis data sudah tersedia.
-5. Pastikan layer yang diperlukan sudah diterbitkan dan gaya SLD telah diterapkan.
-6. Uji layanan melalui URL GetCapabilities pada bagian [Layanan OGC](#7-layanan-ogc).
-
-### 4.5. Menjalankan aplikasi Streamlit
-
-Buka terminal pada folder utama repository, yaitu folder yang berisi `app.py`, `db.py`, dan `requirements.txt`.
-
-Pasang dependensi:
+Pastikan terminal masih berada di folder utama proyek dan lingkungan Python sudah aktif:
 
 ```powershell
-python -m pip install -r requirements.txt
-```
-
-Pastikan konfigurasi database sudah tersedia melalui `.streamlit/secrets.toml` atau environment variables, kemudian jalankan aplikasi:
-
-
-```cmd
 python -m streamlit run app.py
 ```
 
-Untuk mengizinkan perangkat lain pada jaringan lokal yang sama mengakses aplikasi, jalankan:
-
-```cmd
-python -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501
-```
-
-Aplikasi dapat dibuka pada komputer server melalui:
-
-`http://localhost:8501`
-
-Perangkat lain pada jaringan lokal yang sama dapat menggunakan alamat IP lokal komputer server, misalnya:
-
-`http://192.168.18.27:8501`
-
-Alamat IP dapat berbeda jika komputer terhubung ke jaringan lain. Akses jaringan juga bergantung pada pengaturan firewall Windows.
-
-## 5\. Data dan Lisensi
-
-Daftar berikut merangkum dataset yang digunakan dalam proyek. Informasi sumber, tahun, dan lisensi harus mengikuti metadata atau dokumentasi sumber data asli.
-
-|Dataset|Sumber|Tahun|CRS|Lisensi|
-|-|-|-|-|-|
-|Batas administrasi kecamatan|Perlu dilengkapi dari sumber data|Perlu diverifikasi|EPSG:32749|Perlu diverifikasi|
-|Jaringan jalan|Perlu dilengkapi dari sumber data|Perlu diverifikasi|EPSG:32749|Perlu diverifikasi|
-|Fasilitas pendidikan/sekolah|Perlu dilengkapi dari sumber data|Perlu diverifikasi|EPSG:32749|Perlu diverifikasi|
-|Fasilitas kesehatan|Perlu dilengkapi dari sumber data|Perlu diverifikasi|EPSG:32749|Perlu diverifikasi|
-|Zona bahaya|Perlu dilengkapi dari sumber data|Perlu diverifikasi|EPSG:32749|Perlu diverifikasi|
-|Tutupan lahan|Perlu dilengkapi dari sumber data|Belum terisi pada metadata DS06|EPSG:32749|Perlu diverifikasi|
-|DEMNAS|Perlu dilengkapi dari sumber data|Perlu diverifikasi|Periksa CRS raster|Perlu diverifikasi|
-
-**Catatan:** Hasil QA akhir sebelumnya menunjukkan metadata dataset DS06 belum memiliki nilai `tahun\_data`. Lengkapi informasi tersebut berdasarkan sumber data sebelum menyatakan metadata seluruh dataset lengkap. CRS tabel vektor yang diperiksa pada QA adalah EPSG:32749; CRS raster DEMNAS perlu diperiksa tersendiri.
-
-## 6\. Query Spasial Utama
-
-Tabel berikut mencantumkan operasi yang relevan dengan pengelolaan dan pemeriksaan data. Lokasi query aplikasi perlu dicocokkan kembali dengan kode sumber sebelum dokumentasi dinyatakan final.
-
-|No.|Pertanyaan / kebutuhan spasial|Fungsi atau operasi PostGIS/SQL|Lokasi di kode|
-|-:|-|-|-|
-|1|Mengambil data fasilitas kesehatan berdasarkan jenis|`SELECT`, `GROUP BY`|`m13\_fungsi\_spasial/python/app.py` dan/atau `db.py`|
-|2|Memilih objek berdasarkan hubungan spasial dengan wilayah|`ST\_Intersects`|Perlu diverifikasi pada query aplikasi|
-|3|Memeriksa geometri kosong atau tidak valid|`ST\_IsEmpty`, `ST\_IsValid`|`m15\_evaluasi/qa\_akhir.sql`|
-|4|Menghitung jumlah fitur pada tabel|`COUNT(\*)`|`m15\_evaluasi/qa\_akhir.sql`|
-|5|Memeriksa referensi sistem koordinat dan tipe geometri|`geometry\_columns`|`m15\_evaluasi/qa\_akhir.sql`|
-
-## 7\. Layanan OGC
-
-GeoServer menggunakan workspace `iig`. Endpoint berikut menggunakan `localhost`, sehingga alamat tersebut berlaku pada komputer yang menjalankan GeoServer. Untuk akses dari komputer lain di jaringan lokal, ganti `localhost` dengan alamat IP komputer server.
-
-### 7.1. Endpoint GetCapabilities
-
-**WMS**
+Streamlit akan menampilkan alamat lokal, umumnya:
 
 ```text
-http://localhost:8080/geoserver/iig/wms?service=WMS\&version=1.3.0\&request=GetCapabilities
+http://localhost:8501
 ```
 
-**WFS**
+Buka alamat tersebut melalui browser.
 
-```text
-http://localhost:8080/geoserver/iig/ows?service=WFS\&version=2.0.0\&request=GetCapabilities
+## Konfigurasi Deployment Streamlit
+
+Untuk menjalankan aplikasi melalui Streamlit Community Cloud:
+
+1. Hubungkan repository GitHub ini ke Streamlit Community Cloud.
+2. Pilih branch `main` dan file utama `app.py`.
+3. Buka pengaturan aplikasi, lalu pilih bagian **Secrets**.
+4. Masukkan konfigurasi database dengan format TOML berikut. Gunakan kredensial database cloud yang aktif.
+
+```toml
+[postgresql]
+host = "HOST_DATABASE"
+port = 5432
+username = "USERNAME_DATABASE"
+password = "PASSWORD_DATABASE"
+database = "NAMA_DATABASE"
 ```
 
-**WCS**
+5. Simpan konfigurasi dan lakukan restart atau redeploy aplikasi.
 
-```text
-http://localhost:8080/geoserver/iig/wcs?service=WCS\&version=2.0.1\&request=GetCapabilities
-```
+Jangan memasukkan kredensial database ke dalam kode atau commit Git. Jika alamat layanan GeoServer yang digunakan pada metadata masih berupa alamat lokal, aplikasi tidak dapat menjadikannya tautan publik secara otomatis. Untuk menampilkan layanan GeoServer dari deployment, atur environment variable `GEOSERVER_BASE_URL` menggunakan alamat HTTPS publik GeoServer yang dapat diakses dari internet.
 
-### 7.2. Layer yang diterbitkan
+## Kebutuhan Struktur Database
 
-|Layer|WMS|WFS/WCS|
-|-|-|-|
-|`iig:kecamatan`|GetMap|WFS GetFeature|
-|`iig:sekolah`|GetMap|WFS GetFeature|
-|`iig:faskes\_per\_jenis`|GetMap|WFS GetFeature|
-|`iig:zona\_bahaya`|GetMap|WFS GetFeature|
-|`iig:tutupan\_lahan`|Periksa ketersediaan layer|Periksa ketersediaan layer|
-|DEMNAS|Periksa nama coverage yang diterbitkan|WCS|
+Aplikasi mengakses objek database berikut. Nama objek harus tersedia pada database yang dikonfigurasi agar menu terkait dapat berjalan.
 
-Gunakan nama layer atau coverage yang benar-benar tampil pada daftar Layers/Coverages GeoServer. Untuk DEMNAS, layanan unduh raster menggunakan WCS, bukan WFS.
+| Jenis | Nama objek | Kegunaan |
+|---|---|---|
+| Tabel | `kecamatan` | Batas dan identitas kecamatan |
+| Tabel | `sekolah` | Data lokasi dan atribut sekolah |
+| Tabel | `fasilitas_kesehatan` | Data fasilitas kesehatan |
+| Tabel | `zona_bahaya` | Informasi zona bahaya |
+| Tabel | `tutupan_lahan` | Kelas tutupan lahan |
+| Tabel | `dataset_metadata` | Katalog metadata dataset |
+| View | `v_tutupan_per_kecamatan` | Rekap luas tutupan lahan per kecamatan |
+| View | `v_ringkasan_kecamatan` | Indikator ringkasan tiap kecamatan |
+| Fungsi | `fn_fasilitas_dalam_radius` | Pencarian fasilitas berdasarkan radius |
+| Fungsi | `fn_objek_terpapar` | Identifikasi objek yang terpapar zona bahaya |
 
-## 8\. Keterbatasan
+Selain ketersediaan objek tersebut, pastikan kolom atribut dan tipe geometri sesuai dengan kueri pada `app.py`. Aplikasi tidak membuat skema atau mengimpor dataset secara otomatis. Penyiapan dan pemulihan database dilakukan secara terpisah.
 
-1. Kelengkapan metadata masih memerlukan pemeriksaan. Pada hasil QA yang diperoleh, dataset DS06 memiliki kolom `tahun\_data` yang belum terisi.
-2. Pengujian kinerja dilakukan terhadap layer yang tercantum pada keluaran `uji\_kinerja.py`. Hasil yang diperoleh menunjukkan waktu respons awal berada di bawah ambang 5 detik untuk request yang diuji.
-3. Akses menggunakan `localhost` hanya berlaku pada komputer server. Akses dari perangkat lain memerlukan alamat IP lokal, jaringan yang sama, serta konfigurasi firewall yang sesuai.
-4. Sumber data, tahun data, lisensi, dan beberapa versi perangkat lunak perlu dilengkapi berdasarkan dokumentasi sumber dan instalasi yang sebenarnya.
-5. Nama layer dan coverage untuk setiap layanan harus diperiksa kembali pada GeoServer sebelum endpoint dibagikan kepada pengguna.
+## Dokumentasi Tambahan
 
-\---
+Dokumentasi pendukung disimpan pada folder `docs/`:
 
-**Mini Geoportal Kota Malang — Kelompok 10**  
-Infrastruktur Informasi Geospasial (CM234971)  
-Departemen Teknik Geomatika, ITS
+- [Diagram arsitektur sistem](docs/system_architecture.png)
+- [Entity Relationship Diagram (ERD)](docs/database_erd.png)
+- [Panduan layanan OGC](docs/ogc_services_guide.md)
+- [Persona pengguna dan user stories](docs/user_personas_and_stories.md)
 
+## Pemeliharaan dan Pemecahan Masalah
+
+| Kendala | Hal yang perlu diperiksa |
+|---|---|
+| Aplikasi tidak dapat terhubung ke database | Periksa host, port, nama database, username, password, akses jaringan, dan status database. |
+| Muncul pesan tabel atau relasi tidak ditemukan | Pastikan tabel, view, dan fungsi yang dibutuhkan sudah dibuat pada database yang benar. |
+| Peta atau data tidak tampil | Periksa ketersediaan data, kolom geometri, sistem koordinat, dan hasil kueri. |
+| Modul tertentu gagal dimuat | Periksa objek database yang dipakai modul tersebut serta log kesalahan Streamlit. |
+| Tautan layanan OGC tidak dapat dibuka | Pastikan URL layanan benar, dapat dijangkau dari internet, dan konfigurasi `GEOSERVER_BASE_URL` sesuai jika diperlukan. |
+
+Aplikasi menggunakan cache Streamlit untuk beberapa hasil kueri. Setelah melakukan perubahan langsung pada data database, muat ulang aplikasi. Jika hasil lama masih terlihat, bersihkan cache melalui menu Streamlit atau restart aplikasi.
+
+## Lisensi dan Sumber Data
+
+Informasi sumber, atribusi, lisensi, tahun, dan batasan penggunaan data mengikuti metadata masing-masing dataset pada katalog aplikasi. Pastikan ketentuan dari penyedia data dipenuhi sebelum data digunakan ulang atau didistribusikan. Jangan menganggap semua dataset memiliki lisensi yang sama.
+
+---
+
+**SIGMA Geoportal Kota Malang**  
+Kelompok 10 · Infrastruktur Informasi Geospasial (CM234971)  
+Departemen Teknik Geomatika · Institut Teknologi Sepuluh Nopember (ITS)
