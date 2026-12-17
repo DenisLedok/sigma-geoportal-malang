@@ -192,6 +192,26 @@ STYLE_HOME = """
 }
 @media(max-width:380px){.ml-hero{gap:16svh}.ml-panel{padding:16px 18px}.ml-base{gap:18px}}
 @media(max-height:635px) and (min-width:761px){.ml-hero{padding-top:18px;padding-bottom:20px;gap:38px}.ml-panel{padding:20px}.ml-num{font-size:62px}}
+/* Bright promotional treatment: clear city photo, airy whites, and civic blue accents. */
+[data-testid=stApp]:has(.ml-hero){background:#edf5fb}
+.ml-hero{color:#17324d;background-color:#e8f2f8}
+.ml-hero:before{background:linear-gradient(180deg,rgba(244,250,255,.18),rgba(238,247,253,.10) 38%,rgba(238,247,253,.82) 100%),linear-gradient(58deg,rgba(255,255,255,.28),transparent 55%)}
+.ml-hero .ml-brand,.ml-hero details,.ml-hero summary{color:#17324d;text-shadow:none}
+.ml-hero summary{background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);box-shadow:0 8px 25px #244b681c}
+.ml-hero summary:hover{background:#fff}
+.ml-note{background:rgba(255,255,255,.96);border:1px solid #d9e7f1;color:#17324d;box-shadow:0 18px 48px #244b6826}
+.ml-loc{color:#214e70;text-shadow:none}
+.ml-loc i{background:#1685c4}
+.ml-hero h1{color:#123d67;text-shadow:0 2px 18px #ffffff99}
+.ml-hero h1 span{color:#087db8}
+.ml-panel{background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(238,247,253,.80));border:1px solid #ffffff;box-shadow:inset 0 1px 1px #fff,0 20px 60px #1e4d702b;color:#17324d;text-shadow:none}
+.ml-list{color:#34546e}
+.ml-grid{border-top:1px solid #cbdde9}
+.ml-grid span{color:#55748b}
+.ml-hero a.ml-exp,.ml-hero a.ml-exp:visited{background:#176eaa;color:#fff;border-color:#176eaa;box-shadow:0 8px 20px #176eaa33}
+.ml-hero a.ml-exp:hover{background:#0d568e;color:#fff}
+.ml-hero a.ml-exp:hover img{filter:none}
+.ml-hero a.ml-exp:focus-visible,.ml-hero summary:focus-visible{outline-color:#1685c4}
 </style>"""
 
 def beranda(total):
@@ -244,7 +264,7 @@ def beranda(total):
 
 
 def latar_global():
-    """Latar promosi Kota Malang dengan lapisan glass agar konten tetap terbaca."""
+    """Tema terang promosi dengan panorama Kota Malang dan panel glass putih."""
     path = Path(__file__).resolve().parent / "assets" / "malang.webp"
     if not path.is_file():
         return
@@ -253,35 +273,66 @@ def latar_global():
     <style>
     [data-testid="stAppViewContainer"] {{
       background:
-        linear-gradient(115deg,rgba(5,17,27,.86),rgba(7,24,37,.69) 48%,rgba(5,17,27,.84)),
+        linear-gradient(115deg,rgba(247,251,255,.88),rgba(238,247,255,.76) 48%,rgba(255,255,255,.84)),
         url("{foto}") center 42% / cover fixed no-repeat !important;
+      color:#17324d !important;
     }}
     [data-testid="stAppViewContainer"]::before {{
       content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
-      background:linear-gradient(180deg,rgba(5,17,27,.24),rgba(5,17,27,.55));
+      background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(226,240,250,.46));
     }}
     [data-testid="stMain"],[data-testid="stMainBlockContainer"] {{
-      background:transparent !important;position:relative;z-index:1;
+      background:transparent !important;position:relative;z-index:1;color:#17324d !important;
+    }}
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"],
+    [data-testid="stMain"] [data-testid="stWidgetLabel"],
+    [data-testid="stMain"] label,
+    [data-testid="stMain"] p,
+    [data-testid="stMain"] h1,
+    [data-testid="stMain"] h2,
+    [data-testid="stMain"] h3,
+    [data-testid="stMain"] [data-testid="stCaptionContainer"] {{
+      color:#17324d;
     }}
     .stMainBlockContainer:has(.sg-head) {{
-      background:rgba(8,25,37,.32);border:1px solid rgba(206,235,255,.12);
-      border-radius:22px;padding:1.35rem 2rem 2rem;
-      box-shadow:0 24px 70px rgba(0,0,0,.20);
-      backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+      background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.82);
+      border-radius:24px;padding:1.35rem 2rem 2rem;
+      box-shadow:0 22px 65px rgba(35,75,108,.13);
+      backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
     }}
-    .sg-head {{background:rgba(8,25,37,.44);border:1px solid rgba(211,235,255,.15);
-      border-radius:17px;padding:15px 20px;margin-bottom:15px;
-      box-shadow:0 12px 35px rgba(0,0,0,.18);backdrop-filter:blur(16px);}}
+    .sg-head {{background:rgba(255,255,255,.76);border:1px solid rgba(255,255,255,.95);
+      border-radius:18px;padding:15px 20px;margin-bottom:15px;color:#17324d;
+      box-shadow:0 10px 32px rgba(35,75,108,.10);backdrop-filter:blur(18px);}}
+    .sg-head h1,.sg-head h2,.sg-head h3,.sg-head small,.sg-head a {{color:#17324d!important}}
     [data-testid="stTabs"] [role="tablist"] {{
-      background:rgba(7,22,33,.43);border:1px solid rgba(211,235,255,.13);
-      border-radius:13px;padding:5px 10px;backdrop-filter:blur(12px);
+      background:rgba(255,255,255,.78);border:1px solid #d7e5ef;
+      border-radius:14px;padding:5px 10px;backdrop-filter:blur(12px);
+    }}
+    [data-testid="stTabs"] button,[data-testid="stTabs"] button p {{color:#24445f!important}}
+    [data-testid="stTabs"] button[aria-selected="true"] {{
+      background:#e5f3ff;border-radius:10px;
     }}
     [data-testid="stSelectbox"]>div>div,[data-testid="stTextInput"]>div>div,
-    [data-testid="stMultiSelect"]>div>div {{
-      background:rgba(225,241,252,.10)!important;
-      border-color:rgba(192,225,245,.30)!important;
-      backdrop-filter:blur(12px);
+    [data-testid="stMultiSelect"]>div>div,[data-testid="stNumberInput"]>div>div {{
+      background:rgba(255,255,255,.94)!important;
+      border-color:#c7d9e8!important;color:#17324d!important;
+      box-shadow:0 3px 12px rgba(35,75,108,.05);
     }}
+    [data-testid="stSelectbox"] input,[data-testid="stTextInput"] input,
+    [data-testid="stNumberInput"] input {{color:#17324d!important}}
+    [data-testid="stDataFrame"],[data-testid="stTable"] {{
+      background:rgba(255,255,255,.9);border-radius:12px;
+    }}
+    [data-testid="stButton"] button,[data-testid="stDownloadButton"] button {{
+      background:linear-gradient(135deg,#1769aa,#258bc7)!important;color:#fff!important;
+      border:1px solid #1769aa!important;border-radius:11px!important;
+      box-shadow:0 7px 18px rgba(23,105,170,.18);
+      transition:transform .22s ease,box-shadow .22s ease;
+    }}
+    [data-testid="stButton"] button:hover,[data-testid="stDownloadButton"] button:hover {{
+      transform:translateY(-2px);box-shadow:0 11px 24px rgba(23,105,170,.24);
+    }}
+    [data-testid="stAlert"] {{background:rgba(255,255,255,.88);color:#17324d}}
     @media(max-width:800px) {{
       .stMainBlockContainer:has(.sg-head){{padding:1rem .8rem 1.4rem;border-radius:0}}
       .sg-head{{padding:12px}}
