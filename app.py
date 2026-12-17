@@ -1419,24 +1419,38 @@ def render_3d(kec):
     function cinematicEntry(){{
       if(introRunning)return;
       introRunning=true;
+      let finished=false;
+      const finishEntry=()=>{{
+        if(finished)return;
+        finished=true;
+        setStage('Batas administrasi','Menampilkan batas kecamatan Kota Malang',92);
+        revealBoundary();
+        introRunning=false;
+      }};
       document.getElementById('intro').classList.remove('done');
       setStage('Menjelajahi Bumi','Memulai perjalanan dari tampilan global',8);
       map.stop();
-      map.setProjection({{type:'globe'}});
-      map.jumpTo({{center:center,zoom:1.15,pitch:0,bearing:0}});
+      // Globe sudah menjadi proyeksi awal. Hindari mengganti proyeksi saat animasi berjalan.
+      map.jumpTo({{center:[center[0]+0.0001,center[1]],zoom:1.15,pitch:0,bearing:0}});
       map.setPaintProperty('kecamatan-fill','fill-opacity',0);
       map.setPaintProperty('kecamatan-glow','line-opacity',0);
       map.setPaintProperty('kecamatan-line','line-opacity',0);
-      setTimeout(()=>setStage('Menuju Indonesia','Memperbesar kawasan Asia Tenggara',28),900);
-      setTimeout(()=>setStage('Mendekati Jawa Timur','Mengunci posisi geografis Kota Malang',58),3000);
-      setTimeout(()=>setStage('Memasuki Kota Malang','Menampilkan batas administrasi wilayah',82),5200);
+      setTimeout(()=>{{if(!finished)setStage('Menuju Indonesia','Memperbesar kawasan Asia Tenggara',28);}},900);
+      setTimeout(()=>{{if(!finished)setStage('Mendekati Jawa Timur','Mengunci posisi geografis Kota Malang',58);}},2800);
+      setTimeout(()=>{{if(!finished)setStage('Memasuki Kota Malang','Menampilkan batas administrasi wilayah',82);}},4900);
+      // Pasang listener SEBELUM flyTo agar event moveend tidak terlewat.
+      map.once('moveend',finishEntry);
       map.flyTo({{center:center,zoom:11.35,pitch:58,bearing:-18,duration:reduced?50:7600,
         curve:1.48,speed:.72,essential:true}});
-      map.once('moveend',()=>{{
-        setStage('Batas administrasi','Menampilkan lima kecamatan Kota Malang',92);
-        revealBoundary();
-        introRunning=false;
-      }});
+      // Fallback jika browser/iframe tidak mengirim event moveend.
+      setTimeout(()=>{{
+        if(!finished){{
+          map.stop();
+          map.easeTo({{center:center,zoom:11.35,pitch:58,bearing:-18,duration:900}});
+          map.once('moveend',finishEntry);
+          setTimeout(finishEntry,1400);
+        }}
+      }},9000);
     }}
 
     map.on('load',()=>{{
