@@ -455,6 +455,26 @@ def judul(total):
     .sg-sub b{font-size:1.25rem;letter-spacing:-.45px}
     .sg-foot{border-top:1px solid #87969a42;margin-top:1rem;padding:1.2rem 0 0;opacity:.7;font-size:.83rem}
 
+    /* University finder: premium discovery workspace */
+    .uni-hero{position:relative;overflow:hidden;padding:30px 32px;border-radius:24px;
+      background:radial-gradient(circle at 88% 18%,rgba(96,194,231,.30),transparent 27%),
+      linear-gradient(120deg,#103d64 0%,#176c9d 58%,#3b9fbe 100%);
+      color:#fff;box-shadow:0 18px 42px rgba(18,70,108,.20);margin:8px 0 20px}
+    .uni-eyebrow{font-size:11px;letter-spacing:2.2px;text-transform:uppercase;font-weight:800;color:#bceaff}
+    .uni-title{font-size:clamp(26px,3vw,39px);font-weight:800;letter-spacing:-1.2px;line-height:1.12;margin:9px 0}
+    .uni-desc{font-size:14px;line-height:1.7;color:#e2f4ff;max-width:720px}
+    .uni-chip{display:inline-block;padding:7px 11px;margin:14px 6px 0 0;border:1px solid #ffffff45;
+      border-radius:30px;background:#ffffff16;color:#f4fbff;font-size:11px;font-weight:650}
+    .uni-result{padding:13px 14px;border:1px solid #dce8f1;border-radius:14px;background:#fff;
+      margin:8px 0;box-shadow:0 5px 17px #163e5b0a}
+    .uni-result-name{font-size:14px;font-weight:750;color:#153d5d;line-height:1.4}
+    .uni-result-meta{font-size:11px;color:#71869a;margin-top:5px;line-height:1.5}
+    .uni-section{font-size:17px;font-weight:800;color:#173e5e;letter-spacing:-.3px;margin:8px 0}
+    [data-testid="stForm"]:has(input[aria-label="Nama universitas atau kata kunci"]){
+      background:#fff;border:1px solid #dce8f1;border-radius:18px;padding:18px 20px;
+      box-shadow:0 10px 28px #163e5b0c}
+    @media(max-width:800px){.uni-hero{padding:22px 20px;border-radius:18px}.uni-title{font-size:27px}}
+
     /* SIGMA Signature Edition: polished civic-tech / premium enterprise interface */
     :root{--sg-ink:#102d49;--sg-muted:#60778d;--sg-blue:#1266a5;--sg-cyan:#42b8dc;--sg-line:#dce7f0;--sg-surface:rgba(255,255,255,.88)}
     [data-testid="stAppViewContainer"]{background-color:#edf4fa}
@@ -735,26 +755,38 @@ def cari_universitas_osm(kata_kunci):
 
 
 def universitas(kec=None):
-    sub("Pencarian universitas dan perguruan tinggi",
-        "OpenStreetMap · Kota Malang")
-    st.markdown(
-        "Temukan universitas, institut, sekolah tinggi, politeknik, dan lokasi kampus "
-        "di wilayah Kota Malang. Hasil pencarian ditampilkan langsung pada peta."
-    )
+    st.markdown("""
+    <section class="uni-hero">
+      <div class="uni-eyebrow">SIGMA · Campus discovery</div>
+      <div class="uni-title">Temukan Kampus Impian<br>di Kota Malang</div>
+      <div class="uni-desc">Jelajahi universitas, institut, sekolah tinggi, dan politeknik.
+      Cari berdasarkan nama kampus, lalu lihat persebaran lokasinya langsung pada peta interaktif.</div>
+      <span class="uni-chip">Pencarian lokasi</span>
+      <span class="uni-chip">Peta interaktif</span>
+      <span class="uni-chip">Data OpenStreetMap</span>
+    </section>
+    """, unsafe_allow_html=True)
+
     with st.form("form_cari_universitas"):
-        kata = st.text_input(
-            "Nama universitas atau kata kunci",
-            value="universitas",
-            placeholder="Contoh: Universitas Brawijaya",
-            help="Gunakan nama kampus atau kata umum seperti universitas, institut, dan politeknik.",
-        ).strip()
-        cari = st.form_submit_button("Cari kampus", icon=":material/search:")
+        st.markdown('<div class="uni-section">Pencarian kampus</div>', unsafe_allow_html=True)
+        kiri, kanan = st.columns([3, 1])
+        with kiri:
+            kata = st.text_input(
+                "Nama universitas atau kata kunci",
+                value=st.session_state.get("kata_universitas", "universitas"),
+                placeholder="Contoh: Universitas Brawijaya, Polinema, UIN",
+                help="Cari nama kampus atau kategori seperti universitas, institut, dan politeknik.",
+            ).strip()
+        with kanan:
+            st.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+            cari = st.form_submit_button("Cari kampus", icon=":material/search:", use_container_width=True)
+
     if cari:
         if not kata:
             st.warning("Masukkan nama universitas atau kata kunci terlebih dahulu.")
             return
         try:
-            with st.spinner("Mencari lokasi universitas di Kota Malang..."):
+            with st.spinner("Menelusuri lokasi kampus di Kota Malang..."):
                 hasil = cari_universitas_osm(kata)
             st.session_state["hasil_universitas"] = hasil
             st.session_state["kata_universitas"] = kata
@@ -768,20 +800,34 @@ def universitas(kec=None):
     hasil = st.session_state.get("hasil_universitas", pd.DataFrame())
     kata_aktif = st.session_state.get("kata_universitas", "")
     if hasil.empty:
-        st.info("Masukkan kata kunci lalu tekan **Cari kampus**. Contoh: universitas, politeknik, atau Universitas Brawijaya.")
+        st.markdown(
+            '<div class="uni-result"><div class="uni-result-name">Mulai dengan pencarian kampus</div>'
+            '<div class="uni-result-meta">Contoh kata kunci: universitas, Universitas Brawijaya, '
+            'Politeknik Negeri Malang, atau UIN Malang.</div></div>',
+            unsafe_allow_html=True,
+        )
         m = peta(kec)
         tampil(m, "universitas-kosong")
-        st.caption("Sumber pencarian: OpenStreetMap / Nominatim. Cakupan awal dibatasi pada Kota Malang.")
+        st.caption("Sumber data: OpenStreetMap / Nominatim. Cakupan pencarian dibatasi pada Kota Malang.")
         return
 
-    kiri, kanan = st.columns([1, 2.7], gap="large")
+    kiri, kanan = st.columns([1.05, 2.45], gap="large")
     with kiri:
-        st.metric("Lokasi ditemukan", angka(len(hasil)))
-        st.caption(f"Kata kunci: {kata_aktif}")
+        st.markdown('<div class="uni-section">Hasil pencarian</div>', unsafe_allow_html=True)
+        met1, met2 = st.columns(2)
+        met1.metric("Kampus ditemukan", angka(len(hasil)))
+        met2.metric("Kata kunci", kata_aktif[:18] + ("…" if len(kata_aktif) > 18 else ""))
+        st.caption("Pilih penanda pada peta untuk melihat detail lokasi.")
         for _, row in hasil.iterrows():
-            st.markdown(f"**{html(row['nama'])}**")
-            st.caption(row["jenis"] + " · " + row["alamat"][:150])
-            st.divider()
+            nama = html(str(row["nama"]))
+            jenis = html(str(row["jenis"]))
+            alamat = html(str(row["alamat"]))
+            st.markdown(
+                f'<div class="uni-result"><div class="uni-result-name">'
+                f'<span style="color:#2786b7">▰</span> {nama}</div>'
+                f'<div class="uni-result-meta">{jenis}<br>{alamat[:190]}</div></div>',
+                unsafe_allow_html=True,
+            )
         st.download_button(
             "Unduh hasil pencarian (CSV)",
             hasil.drop(columns=["osm_id"], errors="ignore").to_csv(index=False).encode("utf-8-sig"),
@@ -789,18 +835,19 @@ def universitas(kec=None):
             "text/csv",
             icon=":material/download:",
             on_click="ignore",
-            **lebar(st.download_button),
+            use_container_width=True,
         )
     with kanan:
+        st.markdown('<div class="uni-section">Peta persebaran kampus</div>', unsafe_allow_html=True)
         m = peta(kec)
         for _, row in hasil.iterrows():
             popup = (
-                "<b>" + html(row["nama"]) + "</b><br>" +
-                html(row["jenis"]) + "<br>" + html(row["alamat"])
+                "<b>" + html(str(row["nama"])) + "</b><br>" +
+                html(str(row["jenis"])) + "<br>" + html(str(row["alamat"]))
             )
             folium.Marker(
                 [row["latitude"], row["longitude"]],
-                tooltip=html(row["nama"]),
+                tooltip=html(str(row["nama"])),
                 popup=folium.Popup(popup, max_width=320),
                 icon=folium.Icon(color="blue", icon="graduation-cap", prefix="fa"),
             ).add_to(m)
@@ -813,8 +860,7 @@ def universitas(kec=None):
         else:
             m.fit_bounds([[y0, x0], [y1, x1]], padding=(35, 35))
         tampil(m, "universitas-hasil")
-        st.caption("Pilih penanda kampus untuk melihat nama dan alamat. Gunakan kontrol lapisan untuk beralih ke citra satelit.")
-    st.caption("Data lokasi berasal dari OpenStreetMap dan dapat memiliki kelengkapan yang berbeda antar-kampus.")
+    st.caption("Data lokasi bersumber dari OpenStreetMap. Kelengkapan nama, kategori, dan alamat mengikuti kontribusi pemetaan yang tersedia.");
 
 
 def radius_layanan(kec):
