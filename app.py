@@ -629,10 +629,14 @@ def judul(total):
     </style>""")
     stats="".join(f'<div class="sg-stat"><b>{angka(total[k])}</b><small>{label}</small></div>'
                   for k,label in [('kecamatan','Kecamatan'),('sekolah','Sekolah'),('faskes','Faskes')])
+    sedang_3d = st.query_params.get("view", "beranda") == "3d"
+    tautan_mode = "?view=peta" if sedang_3d else "?view=3d"
+    label_mode = "← Mode 2D" if sedang_3d else "Mode 3D ↗"
+    aria_mode = "Kembali ke peta dua dimensi" if sedang_3d else "Buka eksplorasi tiga dimensi"
     st.html(f"""<div class="sg-head"><a class="sg-brand" href="?view=beranda" target="_self" aria-label="Kembali ke beranda SIGMA">{LOGO}
        <div><h1>SIGMA</h1><small>Kota Malang</small></div><span class="sg-home">← Beranda</span></a>
        <div class="sg-stats" aria-label="Total Kota Malang">{stats}</div>
-       <a href="?view=3d" target="_self" style="padding:10px 15px;border-radius:999px;background:#173f56;color:#fff;text-decoration:none;font-weight:650">Mode 3D ↗</a></div>""")
+       <a href="{tautan_mode}" target="_self" aria-label="{aria_mode}" style="padding:10px 17px;border-radius:999px;background:linear-gradient(135deg,#1676ad,#20a4ce);color:#fff;text-decoration:none;font-weight:700;box-shadow:0 5px 16px #1676ad30">{label_mode}</a></div>""")
 
 def sub(nama, detail=""):
     st.html(f'<div class="sg-sub"><b>{html(nama)}</b><span class="sg-kicker">{escape(detail)}</span></div>')
