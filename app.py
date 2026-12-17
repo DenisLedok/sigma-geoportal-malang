@@ -1320,6 +1320,21 @@ def render_3d(kec):
     """Globe-to-city cinematic fly-in, lalu eksplorasi 3D Kota Malang."""
     geojson=fitur(kec) if kec is not None and not kec.empty else {"type":"FeatureCollection","features":[]}
     geojson_json=json.dumps(geojson,ensure_ascii=False).replace("</","<\\/")
+    # Gabungkan lima poligon kecamatan menjadi satu geometri untuk garis terluar Kota Malang.
+    kota_geojson={"type":"FeatureCollection","features":[]}
+    if kec is not None and not kec.empty:
+        try:
+            kota=kec.iloc[[0]].copy()
+            try:
+                geometri_kota=kec.geometry.union_all()
+            except AttributeError:
+                geometri_kota=kec.geometry.unary_union
+            kota.geometry=[geometri_kota]
+            kota_geojson=fitur(kota)
+        except Exception:
+            # Jika proses dissolve gagal, layer kecamatan tetap ditampilkan.
+            kota_geojson={"type":"FeatureCollection","features":[]}
+    kota_json=json.dumps(kota_geojson,ensure_ascii=False).replace("</","<\\/")
     center=[PUSAT[1],PUSAT[0]]
     page=f"""
     <!doctype html><html lang="id"><head><meta charset="utf-8">
@@ -1383,6 +1398,7 @@ def render_3d(kec):
     <div class="bottom"><div class="hint">Batas administrasi · Data SIGMA Kota Malang</div><div class="hint">Citra © Esri · Elevasi © AWS Terrain Tiles</div></div>
     <script>
     const boundary={geojson_json};
+    const cityBoundary={kota_json};
     const center={json.dumps(center)};
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const map=new maplibregl.Map({{container:'map',center:center,zoom:1.15,pitch:0,bearing:0,
@@ -1407,7 +1423,9 @@ def render_3d(kec):
         const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);
         map.setPaintProperty('kecamatan-fill','fill-opacity',.17*ease);
         map.setPaintProperty('kecamatan-glow','line-opacity',.48*ease);
-        map.setPaintProperty('kecamatan-line','line-opacity',.98*ease);
+        map.setPaintProperty('kecamatan-line','line-opacity',.78*ease);
+        if(map.getLayer('batas-kota-glow')) map.setPaintProperty('batas-kota-glow','line-opacity',.8*ease);
+        if(map.getLayer('batas-kota-line')) map.setPaintProperty('batas-kota-line','line-opacity',1*ease);
         if(t<1)requestAnimationFrame(frame);
         else{{
           setStage('Kota Malang','Lima kecamatan · Batas administrasi SIGMA',100);
@@ -1435,6 +1453,8 @@ def render_3d(kec):
       map.setPaintProperty('kecamatan-fill','fill-opacity',0);
       map.setPaintProperty('kecamatan-glow','line-opacity',0);
       map.setPaintProperty('kecamatan-line','line-opacity',0);
+      if(map.getLayer('batas-kota-glow')) map.setPaintProperty('batas-kota-glow','line-opacity',0);
+      if(map.getLayer('batas-kota-line')) map.setPaintProperty('batas-kota-line','line-opacity',0);
       setTimeout(()=>{{if(!finished)setStage('Menuju Indonesia','Memperbesar kawasan Asia Tenggara',28);}},900);
       setTimeout(()=>{{if(!finished)setStage('Mendekati Jawa Timur','Mengunci posisi geografis Kota Malang',58);}},2800);
       setTimeout(()=>{{if(!finished)setStage('Memasuki Kota Malang','Menampilkan batas administrasi wilayah',82);}},4900);
@@ -1456,6 +1476,7 @@ def render_3d(kec):
     map.on('load',()=>{{
       map.setTerrain({{source:'dem',exaggeration:1.35}});
       map.addSource('kecamatan',{{type:'geojson',data:boundary}});
+      map.addSource('batas-kota',{{type:'geojson',data:cityBoundary}});
       map.addLayer({{id:'kecamatan-fill',type:'fill',source:'kecamatan',
         paint:{{'fill-color':'#21b9ee','fill-opacity':0,'fill-outline-color':'#ffffff'}}}});
       map.addLayer({{id:'kecamatan-glow',type:'line',source:'kecamatan',
@@ -1463,6 +1484,12 @@ def render_3d(kec):
       map.addLayer({{id:'kecamatan-line',type:'line',source:'kecamatan',
         paint:{{'line-color':'#ffffff','line-width':2.8,'line-opacity':0,
           'line-gap-width':0}}}});
+      // Garis terluar hasil dissolve lima kecamatan: batas resmi wilayah Kota Malang.
+      map.addLayer({{id:'batas-kota-glow',type:'line',source:'batas-kota',
+        paint:{{'line-color':'#ffd166','line-width':10,'line-opacity':0,'line-blur':4}}}});
+      map.addLayer({{id:'batas-kota-line',type:'line',source:'batas-kota',
+        paint:{{'line-color':'#ffffff','line-width':4.2,'line-opacity':0,
+          'line-dasharray':[1.2,0.35]}}}});
       map.addLayer({{id:'kecamatan-label',type:'symbol',source:'kecamatan',
         layout:{{'text-field':['coalesce',['get','nama_kec'],'Kecamatan'],
           'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-size':13,
