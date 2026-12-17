@@ -473,6 +473,14 @@ def judul(total):
     [data-testid="stForm"]:has(input[aria-label="Nama universitas atau kata kunci"]){
       background:#fff;border:1px solid #dce8f1;border-radius:18px;padding:18px 20px;
       box-shadow:0 10px 28px #163e5b0c}
+    [data-testid="stForm"] button[kind="primary"]{
+      background:linear-gradient(115deg,#168bd2,#075da8)!important;color:#fff!important;
+      border:1px solid #0877bd!important;border-radius:13px!important;font-weight:800!important;
+      box-shadow:0 8px 22px #0877bd38!important;transition:all .2s ease!important}
+    [data-testid="stForm"] button[kind="primary"]:hover{
+      background:linear-gradient(115deg,#0877bd,#064b8b)!important;
+      transform:translateY(-2px);box-shadow:0 12px 26px #0877bd50!important}
+    [data-testid="stForm"] button[kind="primary"] p{color:#fff!important}
     @media(max-width:800px){.uni-hero{padding:22px 20px;border-radius:18px}.uni-title{font-size:27px}}
 
     /* SIGMA Signature Edition: polished civic-tech / premium enterprise interface */
@@ -641,7 +649,7 @@ def peta(kec, kode=None, garis=True):
                      attr="Tiles © Esri",name="Topografi · Esri",overlay=False,control=True,show=False,max_zoom=19).add_to(m)
     folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
                      attr="Tiles © Esri",name="Relief / Hillshade",overlay=True,control=True,show=False,opacity=0.55,max_zoom=16).add_to(m)
-    if garis and not kec.empty:
+    if garis and kec is not None and not kec.empty:
         def style(f):
             aktif=kode is not None and f["properties"]["kode_kec"]==kode
             return {
@@ -790,11 +798,11 @@ def universitas(kec=None):
                 hasil = cari_universitas_osm(kata)
             st.session_state["hasil_universitas"] = hasil
             st.session_state["kata_universitas"] = kata
-        except requests.RequestException:
-            st.error("Layanan pencarian peta sedang tidak dapat dihubungi. Silakan coba kembali beberapa saat lagi.")
+         except requests.RequestException:
+            st.info("Pencarian sedang tidak tersedia. Silakan coba kembali beberapa saat lagi.")
             return
-        except ValueError:
-            st.error("Data pencarian dari OpenStreetMap tidak dapat dibaca.")
+        except (ValueError, TypeError):
+            st.info("Hasil pencarian belum dapat diproses. Silakan coba kata kunci lain.")
             return
 
     hasil = st.session_state.get("hasil_universitas", pd.DataFrame())
@@ -1192,13 +1200,12 @@ def main():
             idx=NAV.index(pilih)
             tempat=st.container()
         with tempat:
-            kec=gdf(SQL_KEC) if idx in (0,1,2) else None
+            kec=gdf(SQL_KEC) if idx in (0,1,2,6) else None
             halaman[idx](kec)
         st.html('<div class="sg-foot">Geoportal Kota Malang &nbsp; / &nbsp; Infrastruktur Informasi Geospasial · Teknik Geomatika ITS</div>')
-    except SQLAlchemyError as exc:
-        st.error("Data belum bisa dimuat. Periksa koneksi Neon dan ketersediaan tabel untuk menu ini.")
-        st.caption("Jenis kesalahan: "+type(exc).__name__)
-        if st.button("Coba lagi"):
+    except Exception:
+        st.warning("Halaman belum dapat dimuat. Silakan coba lagi beberapa saat.")
+        if st.button("Muat ulang halaman", type="primary"):
             st.rerun()
 
 if __name__=="__main__":
