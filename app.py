@@ -1006,13 +1006,18 @@ def universitas(kec=None):
     </section>
     """, unsafe_allow_html=True)
 
+    # Jangan isi kata kunci otomatis. Bersihkan nilai default lama agar kolom
+    # pencarian langsung kosong saat pengguna membuka menu Cari Universitas.
+    if st.session_state.get("kata_universitas") == "universitas":
+        st.session_state["kata_universitas"] = ""
+
     with st.form("form_cari_universitas"):
         st.markdown('<div class="uni-section">Pencarian kampus</div>', unsafe_allow_html=True)
         kiri, kanan = st.columns([3, 1])
         with kiri:
             kata = st.text_input(
                 "Nama universitas atau kata kunci",
-                value=st.session_state.get("kata_universitas", "universitas"),
+                value=st.session_state.get("kata_universitas", ""),
                 placeholder="Contoh: Universitas Brawijaya, Polinema, UIN",
                 help="Cari nama kampus atau kategori seperti universitas, institut, dan politeknik.",
             ).strip()
