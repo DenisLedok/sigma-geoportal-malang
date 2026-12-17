@@ -235,7 +235,7 @@ def beranda(total):
           <div class="ml-note"><strong>Geoportal Kota Malang</strong>
           Jelajahi persebaran sekolah dan fasilitas kesehatan, ukur jangkauan layanan, serta bandingkan zona bahaya dan tutupan lahan di tiap kecamatan.
           <small>Proyek Infrastruktur Informasi Geospasial<br>Teknik Geomatika ITS</small>
-          <small>Panorama beranda merupakan ilustrasi AI. Peta analisis menggunakan data spasial SIGMA.</small></div>
+          </div>
         </details>
       </div>
       <div class="ml-base">
