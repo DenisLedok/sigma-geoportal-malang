@@ -653,6 +653,83 @@ def batang(data, warna):
         st.html('<div>'+bar+'</div>')
 
 
+def grafik_tutupan_animasi(piv):
+    """Grafik batang berkelompok dengan animasi masuk saat pertama dirender."""
+    palet = {
+        "Hutan Kota": "#16a085",
+        "Permukiman": "#2878d0",
+        "Sawah": "#efa93a",
+    }
+    kelas = list(piv.columns)
+    kecamatan = [str(x) for x in piv.index]
+    nilai = [[float(piv.loc[k, j]) for j in kelas] for k in piv.index]
+    maksimum = max((v for baris in nilai for v in baris), default=0) or 1
+    batas = max(1, int((maksimum * 1.12 + 99) // 100) * 100)
+    ticks = [batas * i / 4 for i in range(5)]
+    warna = {k: palet.get(k, "#8b78c9") for k in kelas}
+
+    grid = "".join(
+        f'<div class="sigma-chart-gridline" style="bottom:{t/batas*100:.2f}%">'
+        f'<span>{t:,.0f}</span></div>' for t in ticks
+    )
+    groups = ""
+    for i, nama in enumerate(kecamatan):
+        bars = ""
+        for j, kelas_nama in enumerate(kelas):
+            v = nilai[i][j]
+            tinggi = max(0, v / batas * 100)
+            color = warna[kelas_nama]
+            delay = 0.12 + (i * len(kelas) + j) * 0.075
+            bars += (
+                f'<div class="sigma-chart-bar-wrap" title="{html(kelas_nama)}: {v:,.1f} ha">'
+                f'<div class="sigma-chart-bar" style="--bar-height:{tinggi:.3f}%;'
+                f'--bar-color:{color};--bar-delay:{delay:.2f}s"></div></div>'
+            )
+        groups += (
+            f'<div class="sigma-chart-group"><div class="sigma-chart-bars">{bars}</div>'
+            f'<div class="sigma-chart-xlabel">{html(nama)}</div></div>'
+        )
+    legend = "".join(
+        f'<span><i style="background:{warna[k]}"></i>{html(k)}</span>' for k in kelas
+    )
+    st.html(f"""
+    <style>
+      .sigma-chart-card{{background:linear-gradient(180deg,#fff 0%,#f7fbff 100%);
+        border:1px solid #dce7f0;border-radius:16px;padding:18px 18px 12px;
+        box-shadow:0 8px 24px rgba(31,65,94,.08);color:#29445d}}
+      .sigma-chart-title{{font-size:13px;font-weight:700;color:#34536e;margin-bottom:12px}}
+      .sigma-chart-plot{{height:260px;position:relative;padding:8px 8px 0 48px;
+        border-bottom:1px solid #d7e2eb;display:flex;align-items:stretch}}
+      .sigma-chart-gridline{{position:absolute;left:48px;right:4px;border-top:1px solid #e7eef4;
+        z-index:0;height:0}}
+      .sigma-chart-gridline span{{position:absolute;right:calc(100% + 10px);top:-8px;
+        font-size:10px;color:#8294a5;white-space:nowrap}}
+      .sigma-chart-groups{{position:relative;z-index:1;display:flex;align-items:stretch;
+        justify-content:space-around;width:100%;gap:8px}}
+      .sigma-chart-group{{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}}
+      .sigma-chart-bars{{height:100%;display:flex;align-items:flex-end;justify-content:center;gap:5px}}
+      .sigma-chart-bar-wrap{{height:100%;width:min(24px,28%);display:flex;align-items:flex-end}}
+      .sigma-chart-bar{{width:100%;height:var(--bar-height);min-height:0;border-radius:5px 5px 0 0;
+        background:var(--bar-color);transform:scaleY(0);transform-origin:bottom;
+        animation:sigmaBarRise .85s cubic-bezier(.2,.75,.25,1) forwards;
+        animation-delay:var(--bar-delay);box-shadow:0 2px 5px rgba(30,60,90,.12)}}
+      .sigma-chart-xlabel{{height:34px;padding-top:8px;text-align:center;font-size:10px;
+        color:#61788d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+      .sigma-chart-legend{{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;
+        padding:8px 0 2px;font-size:11px;color:#61788d}}
+      .sigma-chart-legend span{{display:flex;align-items:center;gap:6px}}
+      .sigma-chart-legend i{{width:10px;height:10px;border-radius:3px;display:inline-block}}
+      @keyframes sigmaBarRise{{from{{transform:scaleY(0)}}to{{transform:scaleY(1)}}}}
+      @media(prefers-reduced-motion:reduce){{.sigma-chart-bar{{animation:none;transform:scaleY(1)}}}}
+    </style>
+    <div class="sigma-chart-card">
+      <div class="sigma-chart-title">Perbandingan luas tutupan lahan per kecamatan</div>
+      <div class="sigma-chart-plot">{grid}<div class="sigma-chart-groups">{groups}</div></div>
+      <div class="sigma-chart-legend">{legend}</div>
+    </div>
+    """)
+
+
 def atribut(data):
     return pd.DataFrame(data.drop(columns=["geom"], errors="ignore"))
 
@@ -1065,7 +1142,7 @@ def lahan(kec):
         else:
             piv=data.pivot_table(index="nama_kec",columns="kelas",values="luas_ha",
                                  aggfunc="sum",fill_value=0).rename_axis("Kecamatan")
-            st.bar_chart(piv,y_label="Luas (ha)",stack=False,height=330)
+            grafik_tutupan_animasi(piv)
             st.dataframe(piv.round(2),**lebar(st.dataframe))
             st.download_button("CSV kelas terpilih",csv_bytes(data),"tutupan_per_kecamatan.csv",
                                "text/csv",icon=":material/download:",on_click="ignore")
