@@ -243,7 +243,55 @@ def beranda(total):
     </div>""")
 
 
+def latar_global():
+    """Latar promosi Kota Malang dengan lapisan glass agar konten tetap terbaca."""
+    path = Path(__file__).resolve().parent / "assets" / "malang.webp"
+    if not path.is_file():
+        return
+    foto = "data:image/webp;base64," + panorama(str(path), path.stat().st_mtime_ns)
+    st.html(f"""
+    <style>
+    [data-testid="stAppViewContainer"] {{
+      background:
+        linear-gradient(115deg,rgba(5,17,27,.86),rgba(7,24,37,.69) 48%,rgba(5,17,27,.84)),
+        url("{foto}") center 42% / cover fixed no-repeat !important;
+    }}
+    [data-testid="stAppViewContainer"]::before {{
+      content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+      background:linear-gradient(180deg,rgba(5,17,27,.24),rgba(5,17,27,.55));
+    }}
+    [data-testid="stMain"],[data-testid="stMainBlockContainer"] {{
+      background:transparent !important;position:relative;z-index:1;
+    }}
+    .stMainBlockContainer:has(.sg-head) {{
+      background:rgba(8,25,37,.32);border:1px solid rgba(206,235,255,.12);
+      border-radius:22px;padding:1.35rem 2rem 2rem;
+      box-shadow:0 24px 70px rgba(0,0,0,.20);
+      backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+    }}
+    .sg-head {{background:rgba(8,25,37,.44);border:1px solid rgba(211,235,255,.15);
+      border-radius:17px;padding:15px 20px;margin-bottom:15px;
+      box-shadow:0 12px 35px rgba(0,0,0,.18);backdrop-filter:blur(16px);}}
+    [data-testid="stTabs"] [role="tablist"] {{
+      background:rgba(7,22,33,.43);border:1px solid rgba(211,235,255,.13);
+      border-radius:13px;padding:5px 10px;backdrop-filter:blur(12px);
+    }}
+    [data-testid="stSelectbox"]>div>div,[data-testid="stTextInput"]>div>div,
+    [data-testid="stMultiSelect"]>div>div {{
+      background:rgba(225,241,252,.10)!important;
+      border-color:rgba(192,225,245,.30)!important;
+      backdrop-filter:blur(12px);
+    }}
+    @media(max-width:800px) {{
+      .stMainBlockContainer:has(.sg-head){{padding:1rem .8rem 1.4rem;border-radius:0}}
+      .sg-head{{padding:12px}}
+    }}
+    </style>
+    """)
+
+
 def judul(total):
+    latar_global()
     st.html("""
     <style>
     .stMainBlockContainer{max-width:1630px;padding:4.25rem 3.2vw 2rem;}
@@ -451,10 +499,22 @@ def peta(kec, kode=None, garis=True):
     if garis and not kec.empty:
         def style(f):
             aktif=kode is not None and f["properties"]["kode_kec"]==kode
-            return {"color":LIME if aktif else "#89989e","weight":2.4 if aktif else 1.4,
-                    "fillColor":LIME,"fillOpacity":.085 if aktif else .008}
-        folium.GeoJson(fitur(kec),name="Batas kecamatan",style_function=style,
-             tooltip=folium.GeoJsonTooltip(fields=["nama_kec"],aliases=["Kecamatan"])).add_to(m)
+            return {
+                "color":"#ffe08a" if aktif else "#45e6ff",
+                "weight":4.2 if aktif else 3.0,
+                "opacity":1.0,
+                "fillColor":"#ffe08a" if aktif else "#28c9ed",
+                "fillOpacity":.19 if aktif else .045,
+                "lineCap":"round",
+                "lineJoin":"round"
+            }
+        def highlight(f):
+            return {"color":"#ffffff","weight":5.2,"opacity":1.0,
+                    "fillColor":"#7cecff","fillOpacity":.16}
+        folium.GeoJson(fitur(kec),name="Batas kecamatan · tegas",style_function=style,
+             highlight_function=highlight,
+             tooltip=folium.GeoJsonTooltip(fields=["nama_kec"],aliases=["Kecamatan"],
+                                           sticky=True)).add_to(m)
     return m
 
 def titik(m,data,warna,kolom,fields):
