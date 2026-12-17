@@ -1,6 +1,7 @@
 """SIGMA Geoportal Kota Malang | Infrastruktur Informasi Geospasial, ITS.
 Simpan bersama db.py. Tidak memerlukan perubahan skema PostgreSQL/PostGIS.
 """
+from html import escape
 from urllib.parse import urlsplit, urlunsplit
 from ipaddress import ip_address
 import inspect
@@ -19,7 +20,6 @@ import streamlit.components.v1 as components
 from sqlalchemy.exc import SQLAlchemyError, ProgrammingError
 from streamlit_folium import st_folium
 from db import df, gdf
-from sigma_core.formatting import angka, bersih, html
 
 st.set_page_config(page_title="SIGMA | Geoportal Kota Malang", page_icon="🗺️", layout="wide")
 PUSAT = (-7.96660, 112.63260)
@@ -73,6 +73,17 @@ SELECT kode_kec, nama_kec, luas_km2, jumlah_penduduk, kepadatan_jiwa_km2,
        jumlah_sekolah, jumlah_faskes, penduduk_per_faskes, ST_Transform(geom,4326) AS geom
 FROM v_ringkasan_kecamatan ORDER BY nama_kec"""
 SQL_META = "SELECT * FROM dataset_metadata ORDER BY dataset_id"
+
+def angka(x, desimal=0):
+    if pd.isna(x):
+        return "—"
+    return f"{x:,.{desimal}f}".translate(str.maketrans(".,", ",."))
+
+def bersih(x):
+    return "—" if pd.isna(x) or not str(x).strip() else str(x).strip()
+
+def html(x):
+    return escape(bersih(x), quote=True)
 
 from pathlib import Path
 from base64 import b64encode
