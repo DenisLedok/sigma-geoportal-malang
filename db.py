@@ -75,6 +75,8 @@ def engine():
         _engine = create_engine(
             db_url,
             pool_pre_ping=True,
+            pool_timeout=10,
+            pool_recycle=1800,
             connect_args=connect_args,
         )
 
