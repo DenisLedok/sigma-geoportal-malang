@@ -232,9 +232,9 @@ def beranda(total):
         <div class="ml-brand">{LOGO}SIGMA</div>
         <details>
           <summary>Tentang SIGMA <img class="ml-plus" alt="" width="16" height="16" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS42IiBhcmlhLWhpZGRlbj0idHJ1ZSI+PHBhdGggZD0iTTIgOGgxMk04IDJ2MTIiLz48L3N2Zz4="></summary>
-          <div class="ml-note"><strong>Geoportal Kota Malang</strong>
-          Jelajahi persebaran sekolah dan fasilitas kesehatan, ukur jangkauan layanan, serta bandingkan zona bahaya dan tutupan lahan di tiap kecamatan.
-          <small>Proyek Infrastruktur Informasi Geospasial<br>Teknik Geomatika ITS</small>
+          <div class="ml-note"><strong>SIGMA · Geoportal Kota Malang</strong>
+          Platform informasi geospasial untuk mengeksplorasi persebaran fasilitas pendidikan, perguruan tinggi, fasilitas kesehatan, dan jaringan jalan. SIGMA juga menyediakan analisis radius layanan, keterpaparan zona bahaya, tutupan lahan, serta visualisasi peta interaktif 2D dan 3D pada lima kecamatan di Kota Malang.
+          <small>Proyek Infrastruktur Informasi Geospasial<br>Program Studi Teknik Geomatika · Institut Teknologi Sepuluh Nopember</small>
           </div>
         </details>
       </div>
