@@ -750,20 +750,48 @@ def titik(m,data,warna,kolom,fields):
         props=f["properties"]
         for k in keys:
             props[k]=html(props.get(k)).replace("`","&#96;").replace("$","&#36;")
-    # Pin SIGMA menggantikan titik bulat agar lokasi fasilitas lebih mudah dikenali.
-    # Warna identitas kuning-biru dipakai konsisten di seluruh layer lokasi.
-    pin_svg = """<div class="sigma-point"><svg width="23" height="30" viewBox="0 0 160 210" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M80 4C37 4 5 37 5 80c0 55 75 126 75 126s75-71 75-126C155 37 123 4 80 4Z" fill="#FFBF00" stroke="#fff" stroke-width="7"/>
-      <circle cx="80" cy="80" r="55" fill="#244A9B"/>
-      <path d="m80 43 34 18-34 18-34-18 34-18Z" fill="#FFBF00"/>
-      <path d="m48 91 32 17 32-17-32 30-32-30Z" fill="#fff"/>
-      <path d="m54 111 26 14 26-14-26 25-26-25Z" fill="#fff"/>
-    </svg></div>"""
-    pin_icon = folium.DivIcon(html=pin_svg, icon_size=(23,30), icon_anchor=(11,29), class_name="sigma-point-icon")
-    folium.GeoJson(objek,name="Lokasi fasilitas",marker=folium.Marker(icon=pin_icon),
-              highlight_function=lambda f:{"weight":2,"color":"#1685c4"},
-              tooltip=folium.GeoJsonTooltip(fields=keys,aliases=list(fields.values())),
-              popup=folium.GeoJsonPopup(fields=keys,aliases=list(fields.values()))).add_to(m)
+    # Marker sekolah dibedakan berdasarkan jenjang agar mudah dikenali di peta.
+    if kolom == "jenjang":
+        for level in sorted(data[kolom].dropna().astype(str).unique()):
+            subset = data[data[kolom].astype(str) == level]
+            fitur_level = fitur(subset)
+            warna_level = LEVELS.get(level, "#64748b")
+            label_level = {"Universitas":"PT","Lainnya":"Lain"}.get(level, level)
+            marker_html = f"""
+            <div style="width:34px;height:34px;border-radius:11px 11px 11px 3px;
+                transform:rotate(-45deg);background:{warna_level};
+                border:2px solid #fff;box-shadow:0 2px 8px #17324d66;
+                display:flex;align-items:center;justify-content:center;">
+              <span style="transform:rotate(45deg);font:800 10px/1 Arial,sans-serif;
+                  color:#17324d;letter-spacing:-.3px;">{label_level}</span>
+            </div>"""
+            icon_level = folium.DivIcon(
+                html=marker_html, icon_size=(34,34), icon_anchor=(17,30),
+                class_name="sigma-school-marker"
+            )
+            folium.GeoJson(
+                fitur_level,
+                name=f"Sekolah · {level}",
+                marker=folium.Marker(icon=icon_level),
+                highlight_function=lambda f:{"weight":2,"color":"#1685c4"},
+                tooltip=folium.GeoJsonTooltip(fields=keys,aliases=list(fields.values())),
+                popup=folium.GeoJsonPopup(fields=keys,aliases=list(fields.values()))
+            ).add_to(m)
+    else:
+        # Pin SIGMA untuk layer fasilitas selain sekolah.
+        pin_svg = """<div class="sigma-point"><svg width="23" height="30" viewBox="0 0 160 210" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M80 4C37 4 5 37 5 80c0 55 75 126 75 126s75-71 75-126C155 37 123 4 80 4Z" fill="#FFBF00" stroke="#fff" stroke-width="7"/>
+          <circle cx="80" cy="80" r="55" fill="#244A9B"/>
+          <path d="m80 43 34 18-34 18-34-18 34-18Z" fill="#FFBF00"/>
+          <path d="m48 91 32 17 32-17-32 30-32-30Z" fill="#fff"/>
+          <path d="m54 111 26 14 26-14-26 25-26-25Z" fill="#fff"/>
+        </svg></div>"""
+        pin_icon = folium.DivIcon(html=pin_svg, icon_size=(23,30), icon_anchor=(11,29), class_name="sigma-point-icon")
+        folium.GeoJson(objek,name="Lokasi fasilitas",marker=folium.Marker(icon=pin_icon),
+                  highlight_function=lambda f:{"weight":2,"color":"#1685c4"},
+                  tooltip=folium.GeoJsonTooltip(fields=keys,aliases=list(fields.values())),
+                  popup=folium.GeoJsonPopup(fields=keys,aliases=list(fields.values()))).add_to(m)
+
 
 def tampil(m,key,klik=False):
     folium.LayerControl(position="topright",collapsed=True).add_to(m)
