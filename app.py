@@ -5,6 +5,8 @@ from html import escape
 from urllib.parse import urlsplit, urlunsplit
 from ipaddress import ip_address
 import inspect
+import logging
+import uuid
 import json
 import math
 import os
@@ -1595,7 +1597,10 @@ def main():
             halaman[idx](kec)
         st.html('<div class="sg-foot">Geoportal Kota Malang &nbsp; / &nbsp; Infrastruktur Informasi Geospasial · Teknik Geomatika ITS</div>')
     except Exception:
-        st.warning("Halaman belum dapat dimuat. Silakan coba lagi beberapa saat.")
+        error_id = uuid.uuid4().hex[:8].upper()
+        logging.exception("SIGMA application error [%s]", error_id)
+        st.error("SIGMA belum dapat memuat halaman. Silakan coba lagi beberapa saat.")
+        st.caption(f"Kode diagnostik: {error_id}. Tim pengelola dapat mencocokkannya dengan log aplikasi Streamlit.")
         if st.button("Muat ulang halaman", type="primary"):
             st.rerun()
 
