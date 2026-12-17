@@ -1,14 +1,16 @@
+"""Koneksi PostgreSQL/PostGIS untuk aplikasi SIGMA.
+
+Atur PGHOST, PGPORT, PGUSER, PGPASSWORD, dan PGDATABASE lewat variabel
+lingkungan atau sebagai entri tingkat atas di Streamlit Secrets.
+Jangan simpan kata sandi di kode atau repository.
 """
-Modul koneksi PostGIS untuk aplikasi geoportal (dipakai M12 dan M13).
-Atur koneksi lewat variabel lingkungan (JANGAN menulis password di kode yang diunggah ke Git):
-    Windows (PowerShell):  $env:PGPASSWORD="postgres"
-    Linux/macOS        :  export PGPASSWORD=postgres
-"""
+
 import os
-import streamlit as st
 
 import geopandas as gpd
 import pandas as pd
+import streamlit as st
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 
 DB_URL = URL.create(
@@ -32,13 +34,13 @@ def engine():
 
 @st.cache_data(ttl=600)
 def gdf(sql: str, params: dict | None = None) -> gpd.GeoDataFrame:
-    """Jalankan query yang menghasilkan kolom 'geom' -> GeoDataFrame.
-    Parameter SELALU dikirim terpisah (:nama) — bukan disambung ke string SQL — untuk mencegah SQL injection."""
+    """Baca hasil kueri spasial dengan kolom geometri bernama geom."""
     with engine().connect() as con:
         return gpd.read_postgis(text(sql), con, geom_col="geom", params=params or {})
 
 
 @st.cache_data(ttl=600)
 def df(sql: str, params: dict | None = None) -> pd.DataFrame:
+    """Baca hasil kueri tabular. Kirim parameter secara terpisah dari SQL."""
     with engine().connect() as con:
         return pd.read_sql(text(sql), con, params=params or {})
