@@ -304,6 +304,19 @@ def latar_global():
       border-radius:18px;padding:15px 20px;margin-bottom:15px;color:#17324d;
       box-shadow:0 10px 32px rgba(35,75,108,.10);backdrop-filter:blur(18px);}}
     .sg-head h1,.sg-head h2,.sg-head h3,.sg-head small,.sg-head a {{color:#17324d!important}}
+    /* Keep Streamlit's fixed top toolbar from covering the dashboard header. */
+    [data-testid="stHeader"] {{
+      background:rgba(245,250,255,.94)!important;
+      border-bottom:1px solid rgba(190,211,228,.7);
+      box-shadow:0 3px 16px rgba(30,70,100,.07);
+      z-index:1000!important;
+    }}
+    [data-testid="stHeader"] button,
+    [data-testid="stHeader"] svg {{color:#24445f!important;fill:#24445f}}
+    .stMainBlockContainer:has(.sg-head) {{
+      padding-top:3.5rem!important;
+      scroll-margin-top:4.5rem;
+    }}
     [data-testid="stTabs"] [role="tablist"] {{
       background:rgba(255,255,255,.78);border:1px solid #d7e5ef;
       border-radius:14px;padding:5px 10px;backdrop-filter:blur(12px);
