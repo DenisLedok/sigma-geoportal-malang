@@ -1,8 +1,13 @@
 # SIGMA Geoportal Kota Malang
 
-**Mini Geoportal Kota Malang** adalah aplikasi Sistem Informasi Geografis berbasis web untuk menampilkan, mengeksplorasi, dan menganalisis informasi geospasial Kota Malang. Aplikasi dikembangkan menggunakan Python dan Streamlit, dengan PostgreSQL/PostGIS sebagai basis data spasial serta Folium untuk visualisasi peta interaktif.
+**SIGMA (Geospatial Intelligence)** adalah geoportal untuk eksplorasi informasi geospasial Kota Malang. Aplikasi dibangun menggunakan Python dan Streamlit, dengan PostgreSQL/PostGIS sebagai basis data spasial. SIGMA menyajikan peta interaktif, pencarian fasilitas pendidikan dan kesehatan, analisis spasial, katalog metadata, pencarian kampus, serta eksplorasi wilayah dalam tampilan 3D.
 
-Proyek ini disusun oleh **Kelompok 10** untuk mata kuliah **Infrastruktur Informasi Geospasial (CM234971)**, Departemen Teknik Geomatika, Institut Teknologi Sepuluh Nopember (ITS).
+- **Aplikasi:** https://sigma-geopunkmalang-kelompok10.streamlit.app/
+- **Repository:** https://github.com/DenisLedok/sigma-geoportal-malang
+- **Branch deployment:** `main`
+- **Framework:** Streamlit Community Cloud
+
+Proyek ini dikembangkan oleh **Kelompok 10** untuk mata kuliah **Infrastruktur Informasi Geospasial (CM234971)**, Departemen Teknik Geomatika, Institut Teknologi Sepuluh Nopember (ITS).
 
 ## Anggota Kelompok
 
@@ -14,159 +19,144 @@ Proyek ini disusun oleh **Kelompok 10** untuk mata kuliah **Infrastruktur Inform
 | 4 | Yuditya Denis Fitran Syah | 5016241056 |
 | 5 | Arya Agung Suryokusumo | 5016241066 |
 
-## Fitur Aplikasi
+## Fitur SIGMA
 
-Aplikasi memiliki halaman beranda dan enam modul utama. Setiap modul mengambil data dari PostgreSQL/PostGIS sesuai kebutuhan analisis.
+SIGMA menyediakan tujuh modul analisis dan satu pengalaman eksplorasi 3D. Ketersediaan data pada setiap modul mengikuti dataset dan objek database yang telah disiapkan.
 
-| Modul | Fungsi |
+| Modul | Kemampuan |
 |---|---|
-| **Peta & Filter** | Menampilkan sebaran sekolah pada peta, memfilter kecamatan dan jenjang pendidikan, serta mencari fasilitas. |
-| **Radius Layanan** | Menemukan fasilitas di sekitar titik koordinat berdasarkan radius yang ditentukan dan menampilkan jaraknya. |
-| **Keterpaparan Bahaya** | Menampilkan zona bahaya berdasarkan jenis permasalahan dan mengidentifikasi objek yang berada di area terdampak. |
-| **Tutupan Lahan** | Membandingkan luas kelas tutupan lahan antarkecamatan dan menganalisis area sawah di sekitar badan sungai. |
-| **Ringkasan Kecamatan** | Menyajikan indikator luas wilayah, jumlah dan kepadatan penduduk, sekolah, serta fasilitas kesehatan dalam bentuk peta dan tabel. |
-| **Katalog Metadata** | Menampilkan informasi dataset, sumber, tahun, CRS, lisensi, batasan penggunaan, serta tautan layanan geospasial jika tersedia. |
+| **Peta & Filter** | Menjelajahi persebaran sekolah dan fasilitas, menyaring data berdasarkan kecamatan dan jenjang pendidikan, serta melihat lokasi pada peta interaktif. |
+| **Radius Layanan** | Menelusuri fasilitas berdasarkan radius dari lokasi yang dipilih dan menampilkan hasil analisis jangkauan. |
+| **Keterpaparan Bahaya** | Menampilkan zona bahaya berdasarkan jenis ancaman dan mengidentifikasi fasilitas atau objek yang beririsan dengan zona terpilih. |
+| **Tutupan Lahan** | Membandingkan luas kelas tutupan lahan antarkecamatan dan menyajikan ringkasan dalam bentuk grafik serta tabel. |
+| **Ringkasan Kecamatan** | Menyajikan indikator wilayah, penduduk, sekolah, dan fasilitas kesehatan dalam bentuk ringkasan, peta, dan tabel. |
+| **Katalog Metadata** | Menelusuri informasi dataset, produsen, tahun, CRS, resolusi, lisensi, atribusi, batasan penggunaan, dan layanan geospasial jika tersedia. |
+| **Cari Universitas** | Mencari nama perguruan tinggi atau kata kunci kampus di Kota Malang, melihat hasil pada peta, dan mengunduh hasil pencarian dalam CSV. |
+| **Mode 3D** | Mengeksplorasi wilayah Kota Malang melalui tampilan globe dan peta 3D, citra satelit, batas administrasi, serta relief/elevasi terrain. |
 
-Aplikasi juga menyediakan unduhan data hasil tampilan dalam format CSV dan metadata terpilih dalam format JSON.
+### Detail Mode 3D
+
+Mode 3D menggunakan **MapLibre GL JS** untuk menampilkan peta berbasis WebGL. Pengguna dapat mengubah sudut pandang, beralih ke tampilan 2D, menggunakan citra satelit, mengaktifkan relief terrain, dan mengulangi animasi tur masuk dari tampilan global menuju Kota Malang.
+
+Batas administrasi kota ditampilkan dari geometri kecamatan yang tersedia pada sumber data SIGMA. Citra satelit dan elevasi terrain berasal dari layanan eksternal, sehingga tampilan dapat dipengaruhi koneksi internet, ketersediaan tile, kebijakan layanan, dan atribusi penyedia.
+
+### Pencarian Universitas
+
+Pencarian kampus menggunakan layanan **OpenStreetMap Nominatim** dengan cakupan pencarian yang dibatasi pada Kota Malang. Hasil bergantung pada kelengkapan dan kualitas data yang tersedia di OpenStreetMap. Hasil pencarian bukan daftar resmi perguruan tinggi dan perlu diverifikasi ke sumber institusi terkait apabila digunakan untuk keperluan formal.
 
 ## Teknologi
 
 | Teknologi | Peran |
 |---|---|
 | Python | Bahasa pemrograman aplikasi |
-| Streamlit | Antarmuka aplikasi web |
+| Streamlit | Antarmuka aplikasi web dan deployment |
 | PostgreSQL | Pengelolaan basis data |
 | PostGIS | Penyimpanan dan pemrosesan data spasial |
 | GeoPandas dan Pandas | Pengolahan data spasial dan tabular |
-| Folium dan Streamlit-Folium | Peta interaktif |
+| Folium dan Streamlit-Folium | Peta interaktif pada modul 2D |
+| MapLibre GL JS | Visualisasi peta 3D berbasis WebGL |
 | SQLAlchemy dan Psycopg | Koneksi aplikasi ke PostgreSQL |
-| GeoServer | Publikasi layanan geospasial OGC, jika dikonfigurasi |
+| OpenStreetMap Nominatim | Pencarian lokasi kampus |
+| Esri World Imagery | Sumber tile citra satelit pada mode 3D |
+| AWS Terrain Tiles | Sumber data elevasi untuk relief terrain |
+| GeoServer | Publikasi layanan geospasial OGC apabila dikonfigurasi |
 
 ## Arsitektur Sistem
 
-Alur kerja aplikasi secara ringkas:
+Alur kerja SIGMA secara ringkas:
 
-1. Data spasial dan tabular disiapkan serta diperiksa.
-2. Data disimpan dan dikelola di PostgreSQL dengan ekstensi PostGIS.
-3. Aplikasi Streamlit mengirim kueri SQL ke basis data melalui modul `db.py`.
-4. Hasil kueri diolah menggunakan Pandas atau GeoPandas.
-5. Hasil analisis ditampilkan sebagai peta, tabel, grafik, dan indikator pada aplikasi.
+1. Data spasial dan tabular disiapkan, diperiksa, dan dimuat ke basis data.
+2. PostgreSQL/PostGIS menyimpan data, geometri, tabel, view, dan fungsi spasial yang diperlukan.
+3. Aplikasi Streamlit memanggil fungsi akses data pada `db.py`.
+4. Hasil kueri diproses menggunakan Pandas atau GeoPandas.
+5. Modul 2D menyajikan hasil menggunakan Folium dan Streamlit-Folium.
+6. Mode 3D menyajikan batas administrasi dan peta melalui MapLibre GL JS.
+7. Pencarian kampus meminta hasil dari layanan Nominatim OpenStreetMap.
 
-GeoServer merupakan komponen publikasi layanan OGC yang terpisah dari proses utama aplikasi. Fitur inti SIGMA mengambil data langsung dari PostgreSQL/PostGIS. Tautan WMS, WFS, atau WCS pada katalog ditampilkan apabila alamat layanan tersedia di metadata dan telah dikonfigurasi dengan benar.
+GeoServer merupakan layanan publikasi OGC yang terpisah dari proses inti aplikasi. Tautan WMS, WFS, atau WCS ditampilkan apabila URL layanan tersedia dan dapat diakses.
 
 ## Struktur Repository
 
 ```text
 sigma-geoportal-malang/
-├── app.py                  # Halaman dan logika utama aplikasi Streamlit
-├── db.py                   # Konfigurasi koneksi dan fungsi akses database
+├── app.py                  # Halaman, navigasi, dan logika utama Streamlit
+├── db.py                   # Koneksi dan fungsi akses PostgreSQL/PostGIS
 ├── requirements.txt        # Dependensi Python
-├── .gitignore              # Daftar file yang tidak disertakan Git
+├── .gitignore              # Aturan file yang tidak dilacak Git
 ├── .streamlit/
-│   └── secrets.toml        # Konfigurasi rahasia lokal (tidak di-commit)
+│   └── config.toml         # Konfigurasi tampilan Streamlit
 ├── assets/
-│   └── malang.webp         # Gambar untuk tampilan beranda
+│   └── malang.webp         # Aset visual beranda
 ├── data/
 │   ├── raw/
 │   │   ├── vector/         # Data spasial vektor
-│   │   ├── raster/         # Data raster
+│   │   ├── raster/         # Data raster dan elevasi
 │   │   └── tabular/        # Data tabular dan metadata
 │   └── qgis/               # Proyek QGIS
-├── database/               # Berkas pendukung database
-├── docs/                   # Dokumentasi, diagram, dan panduan
+├── database/
+│   └── schema_erd.sql      # Dokumentasi/pendukung struktur database
+├── docs/
+│   ├── database_erd.png
+│   ├── ogc_services_guide.md
+│   ├── system_architecture.png
+│   └── user_personas_and_stories.md
 └── archive/                # Arsip berkas proyek
 ```
 
-Berkas data berukuran besar dan cadangan database tidak harus disimpan di GitHub. Perhatikan aturan pada `.gitignore` sebelum menambahkan data baru ke repository.
+Struktur dan isi repository dapat berkembang. Tidak semua dataset operasional harus disimpan di GitHub. Periksa ukuran, lisensi, dan aturan `.gitignore` sebelum menambahkan data baru.
 
 ## Persyaratan
 
-- Python 3.10 atau lebih baru. Disarankan menggunakan versi Python yang sama dengan lingkungan pengembangan.
+- Python 3.10 atau lebih baru. Gunakan versi Python yang kompatibel dengan dependensi di `requirements.txt`.
 - PostgreSQL dengan ekstensi PostGIS.
-- Akses ke database yang berisi tabel, view, dan fungsi yang digunakan aplikasi.
-- Koneksi internet untuk memasang dependensi dan mengakses layanan peta dasar.
+- Tabel, view, kolom geometri, dan fungsi spasial yang dibutuhkan aplikasi.
+- Koneksi internet untuk mengakses layanan peta, pencarian kampus, citra satelit, dan elevasi terrain.
+- Browser modern dengan dukungan JavaScript dan WebGL untuk pengalaman peta 3D.
 
-Daftar pustaka paket Python terdapat pada `requirements.txt`.
+## Menjalankan Aplikasi Secara Lokal
 
-## Menjalankan Aplikasi di Komputer Lokal
+### 1. Clone repository
 
-### 1. Unduh repository
-
-Clone repository dan masuk ke folder proyek:
-
-```powershell
+```bash
 git clone https://github.com/DenisLedok/sigma-geoportal-malang.git
 cd sigma-geoportal-malang
 ```
 
-Jika repository sudah tersedia di komputer, pastikan berada pada folder utama proyek yang memuat `app.py`, `db.py`, dan `requirements.txt`.
+### 2. Buat dan aktifkan virtual environment
 
-### 2. Buat lingkungan Python
+Windows PowerShell:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Jika PowerShell memblokir aktivasi lingkungan, jalankan perintah berikut hanya untuk sesi terminal saat ini, lalu aktifkan kembali:
+Jika PowerShell memblokir aktivasi, jalankan perintah berikut hanya untuk sesi terminal saat ini:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 3. Pasang dependensi
+macOS/Linux:
 
-```powershell
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Instal dependensi
+
+```bash
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-### 4. Atur koneksi database
+### 4. Konfigurasikan koneksi database
 
-Buat file bernama `.streamlit/secrets.toml` di dalam folder proyek. Jika folder `.streamlit` belum tersedia, buat terlebih dahulu.
+Buat file `.streamlit/secrets.toml` di komputer lokal. Buat folder `.streamlit` jika belum tersedia.
 
-Untuk PostgreSQL lokal, gunakan format berikut dan sesuaikan nilainya dengan konfigurasi database:
-
-```toml
-[postgresql]
-host = "localhost"
-port = 5432
-username = "postgres"
-password = "PASSWORD_POSTGRES_ANDA"
-database = "geoportal_saya"
-```
-
-Untuk database cloud seperti Neon, isi `host`, `port`, `username`, `password`, dan `database` menggunakan detail koneksi yang diberikan penyedia database. Gunakan host dan port dari panel koneksi database, bukan `localhost`.
-
-Modul `db.py` membaca konfigurasi dari environment variables atau Streamlit Secrets. Untuk koneksi ke host selain `localhost`, `127.0.0.1`, atau `::1`, koneksi SSL diwajibkan oleh konfigurasi aplikasi.
-
-**Keamanan:** jangan mengunggah `.streamlit/secrets.toml`, password, connection string, atau file cadangan database ke GitHub. File rahasia lokal telah dicantumkan dalam `.gitignore`.
-
-### 5. Jalankan aplikasi
-
-Pastikan terminal masih berada di folder utama proyek dan lingkungan Python sudah aktif:
-
-```powershell
-python -m streamlit run app.py
-```
-
-Streamlit akan menampilkan alamat lokal, umumnya:
-
-```text
-http://localhost:8501
-```
-
-Buka alamat tersebut melalui browser.
-
-## Konfigurasi Deployment Streamlit
-
-Untuk menjalankan aplikasi melalui Streamlit Community Cloud:
-
-1. Hubungkan repository GitHub ini ke Streamlit Community Cloud.
-2. Pilih branch `main` dan file utama `app.py`.
-3. Buka pengaturan aplikasi, lalu pilih bagian **Secrets**.
-4. Masukkan konfigurasi database dengan format TOML berikut. Gunakan kredensial database cloud yang aktif.
+Contoh konfigurasi:
 
 ```toml
 [postgresql]
@@ -177,13 +167,55 @@ password = "PASSWORD_DATABASE"
 database = "NAMA_DATABASE"
 ```
 
-5. Simpan konfigurasi dan lakukan restart atau redeploy aplikasi.
+Untuk PostgreSQL lokal, host dapat menggunakan `localhost`. Untuk database cloud seperti Neon, gunakan detail koneksi yang disediakan oleh penyedia database.
 
-Jangan memasukkan kredensial database ke dalam kode atau commit Git. Jika alamat layanan GeoServer yang digunakan pada metadata masih berupa alamat lokal, aplikasi tidak dapat menjadikannya tautan publik secara otomatis. Untuk menampilkan layanan GeoServer dari deployment, atur environment variable `GEOSERVER_BASE_URL` menggunakan alamat HTTPS publik GeoServer yang dapat diakses dari internet.
+Modul `db.py` membaca konfigurasi dari environment variables atau Streamlit Secrets. Koneksi ke host selain `localhost`, `127.0.0.1`, atau `::1` menggunakan SSL.
+
+**Keamanan kredensial:**
+- Jangan memasukkan password, connection string, atau file `secrets.toml` ke GitHub.
+- Jangan menampilkan kredensial pada screenshot, log, atau laporan.
+- Jika kredensial terlanjur terunggah, segera rotasi password pada penyedia database.
+- Pastikan file rahasia tetap dikecualikan oleh `.gitignore`.
+
+### 5. Jalankan Streamlit
+
+```bash
+python -m streamlit run app.py
+```
+
+Buka alamat lokal yang ditampilkan Streamlit, biasanya:
+
+```text
+http://localhost:8501
+```
+
+## Deployment Streamlit Community Cloud
+
+Aplikasi produksi menggunakan Streamlit Community Cloud dengan repository GitHub ini.
+
+1. Hubungkan repository `DenisLedok/sigma-geoportal-malang` ke Streamlit Community Cloud.
+2. Pilih branch `main`.
+3. Atur file utama menjadi `app.py`.
+4. Buka pengaturan aplikasi dan masuk ke bagian **Secrets**.
+5. Tambahkan konfigurasi database menggunakan format TOML berikut.
+
+```toml
+[postgresql]
+host = "HOST_DATABASE"
+port = 5432
+username = "USERNAME_DATABASE"
+password = "PASSWORD_DATABASE"
+database = "NAMA_DATABASE"
+```
+
+6. Simpan konfigurasi. Streamlit Cloud akan memasang dependensi dari `requirements.txt` dan menjalankan aplikasi.
+7. Periksa log aplikasi apabila deployment atau pemuatan halaman gagal.
+
+Jangan pernah menaruh rahasia database pada file Python atau commit Git. Untuk GeoServer, environment variable `GEOSERVER_BASE_URL` dapat digunakan apabila alamat layanan HTTPS publik telah tersedia dan dapat diakses.
 
 ## Kebutuhan Struktur Database
 
-Aplikasi mengakses objek database berikut. Nama objek harus tersedia pada database yang dikonfigurasi agar menu terkait dapat berjalan.
+Nama objek berikut merupakan objek yang dirujuk oleh modul aplikasi. Pastikan objek dan kolom yang digunakan kueri tersedia pada database yang terhubung.
 
 | Jenis | Nama objek | Kegunaan |
 |---|---|---|
@@ -198,32 +230,51 @@ Aplikasi mengakses objek database berikut. Nama objek harus tersedia pada databa
 | Fungsi | `fn_fasilitas_dalam_radius` | Pencarian fasilitas berdasarkan radius |
 | Fungsi | `fn_objek_terpapar` | Identifikasi objek yang terpapar zona bahaya |
 
-Selain ketersediaan objek tersebut, pastikan kolom atribut dan tipe geometri sesuai dengan kueri pada `app.py`. Aplikasi tidak membuat skema atau mengimpor dataset secara otomatis. Penyiapan dan pemulihan database dilakukan secara terpisah.
+Mode 3D menggunakan geometri batas administrasi yang dibaca aplikasi dari data kecamatan. Pencarian kampus menggunakan Nominatim dan tidak memerlukan tabel kampus khusus pada database SIGMA.
+
+Aplikasi tidak membuat skema atau mengimpor dataset secara otomatis. Penyiapan, migrasi, dan pemulihan database harus dilakukan secara terpisah. Periksa `app.py` dan `db.py` sebelum mengubah nama tabel, view, fungsi, atau kolom.
 
 ## Dokumentasi Tambahan
 
-Dokumentasi pendukung disimpan pada folder `docs/`:
+Dokumentasi teknis dan pendukung tersedia pada folder `docs/`:
 
 - [Diagram arsitektur sistem](docs/system_architecture.png)
 - [Entity Relationship Diagram (ERD)](docs/database_erd.png)
 - [Panduan layanan OGC](docs/ogc_services_guide.md)
 - [Persona pengguna dan user stories](docs/user_personas_and_stories.md)
 
-## Pemeliharaan dan Pemecahan Masalah
+## Pemeriksaan dan Pemecahan Masalah
 
-| Kendala | Hal yang perlu diperiksa |
+| Gejala | Pemeriksaan yang disarankan |
 |---|---|
-| Aplikasi tidak dapat terhubung ke database | Periksa host, port, nama database, username, password, akses jaringan, dan status database. |
-| Muncul pesan tabel atau relasi tidak ditemukan | Pastikan tabel, view, dan fungsi yang dibutuhkan sudah dibuat pada database yang benar. |
-| Peta atau data tidak tampil | Periksa ketersediaan data, kolom geometri, sistem koordinat, dan hasil kueri. |
-| Modul tertentu gagal dimuat | Periksa objek database yang dipakai modul tersebut serta log kesalahan Streamlit. |
-| Tautan layanan OGC tidak dapat dibuka | Pastikan URL layanan benar, dapat dijangkau dari internet, dan konfigurasi `GEOSERVER_BASE_URL` sesuai jika diperlukan. |
+| Aplikasi tidak dapat terhubung ke database | Periksa Secrets, host, port, nama database, username, password, SSL, akses jaringan, dan status penyedia database. |
+| Tabel, view, atau fungsi tidak ditemukan | Pastikan objek tersedia pada database yang benar dan nama kolom sesuai kueri aplikasi. |
+| Peta tidak menampilkan data | Periksa hasil kueri, geometri, CRS, dan ketersediaan data. |
+| Pencarian universitas tidak menghasilkan data | Periksa koneksi internet, kata kunci, cakupan Kota Malang, serta ketersediaan layanan Nominatim. |
+| Mode 3D tidak tampil sempurna | Periksa dukungan WebGL browser, JavaScript, koneksi internet, serta akses ke layanan tile eksternal. |
+| Citra satelit atau relief tidak muncul | Periksa koneksi ke layanan Esri dan AWS Terrain Tiles serta pembatasan jaringan/browser. |
+| Deployment Streamlit gagal | Buka **Manage app → Logs** dan periksa traceback. Jangan membagikan isi Secrets atau password saat meminta bantuan. |
+| Data yang tampil belum berubah | Beberapa kueri menggunakan cache Streamlit. Muat ulang aplikasi atau bersihkan cache setelah memastikan perubahan database berhasil. |
 
-Aplikasi menggunakan cache Streamlit untuk beberapa hasil kueri. Setelah melakukan perubahan langsung pada data database, muat ulang aplikasi. Jika hasil lama masih terlihat, bersihkan cache melalui menu Streamlit atau restart aplikasi.
+### Checklist sebelum mengubah aplikasi
 
-## Lisensi dan Sumber Data
+- Ambil salinan atau catat commit terakhir yang diketahui berjalan baik.
+- Periksa perubahan pada `app.py`, `db.py`, dan `requirements.txt`.
+- Jangan mengubah skema database tanpa memeriksa ketergantungan modul.
+- Uji aplikasi lokal dan setiap modul yang terdampak.
+- Periksa log deployment setelah perubahan masuk ke branch `main`.
+- Jangan menganggap deployment berhasil hanya karena commit sudah masuk ke GitHub.
 
-Informasi sumber, atribusi, lisensi, tahun, dan batasan penggunaan data mengikuti metadata masing-masing dataset pada katalog aplikasi. Pastikan ketentuan dari penyedia data dipenuhi sebelum data digunakan ulang atau didistribusikan. Jangan menganggap semua dataset memiliki lisensi yang sama.
+## Sumber Data, Atribusi, dan Lisensi
+
+Sumber, tahun, atribusi, lisensi, dan batasan penggunaan data spasial mengikuti metadata dataset masing-masing. Penggunaan layanan eksternal mengikuti ketentuan penyedia:
+
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) dan [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/).
+- [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9).
+- [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
+- [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/).
+
+Atribusi dan ketentuan layanan dapat berubah. Periksa kebijakan terbaru sebelum penggunaan skala besar atau penggunaan di luar kebutuhan akademik. Jangan menganggap seluruh dataset SIGMA memiliki lisensi yang sama.
 
 ---
 
