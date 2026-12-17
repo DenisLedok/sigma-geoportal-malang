@@ -548,11 +548,30 @@ def judul(total):
     .sg-head>a[href*="view=3d"]{background:linear-gradient(135deg,#145b91,#1689bd)!important;
       box-shadow:0 8px 20px rgba(19,104,160,.22);transition:transform .25s,box-shadow .25s}
     .sg-head>a[href*="view=3d"]:hover{transform:translateY(-3px);box-shadow:0 13px 26px rgba(19,104,160,.3)}
-    [data-testid="stTabs"] [role="tablist"]{display:flex;gap:8px!important;height:auto!important;padding:8px!important;
-      border:1px solid #dce8f1!important;border-radius:17px!important;background:rgba(255,255,255,.91)!important;
-      box-shadow:0 8px 26px rgba(28,72,105,.07)}
-    [data-testid="stTabs"] button[role="tab"]{border-radius:11px!important;padding:10px 14px!important;
-      transition:all .24s ease!important}
+    /* Navigation tabs: separated, softly outlined premium pills */
+    [data-testid="stTabs"] [role="tablist"]{
+      display:flex!important;align-items:center!important;flex-wrap:wrap!important;
+      gap:10px!important;height:auto!important;padding:9px 11px!important;
+      border:1px solid #dce8f1!important;border-radius:18px!important;
+      background:rgba(255,255,255,.94)!important;
+      box-shadow:0 7px 22px rgba(28,72,105,.075),inset 0 1px 0 #fff!important;
+    }
+    [data-testid="stTabs"] button[role="tab"]{
+      flex:0 0 auto!important;min-height:39px!important;
+      margin:0!important;padding:8px 15px!important;
+      border:1px solid #dce7f0!important;border-radius:12px!important;
+      background:linear-gradient(180deg,#fff 0%,#f7fbfe 100%)!important;
+      box-shadow:0 2px 6px rgba(30,75,110,.045)!important;
+      transition:all .22s ease!important;
+    }
+    [data-testid="stTabs"] button[role="tab"]:hover{
+      border-color:#a9cce3!important;background:#f0f8fe!important;
+      box-shadow:0 5px 13px rgba(28,92,139,.11)!important;
+      transform:translateY(-2px)!important;
+    }
+    [data-testid="stTabs"] button[role="tab"]:focus-visible{
+      outline:2px solid #65b5e5!important;outline-offset:2px!important;
+    }
     [data-testid="stTabs"] button[role="tab"] p{font-size:13px!important;font-weight:650!important;color:#49657c!important}
     [data-testid="stTabs"] button[role="tab"][aria-selected="true"]{background:linear-gradient(135deg,#e4f3fc,#f5fbff)!important;
       box-shadow:inset 0 0 0 1px #b8dced,0 4px 12px #1c6b9b12!important}
