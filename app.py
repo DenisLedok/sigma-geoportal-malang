@@ -641,6 +641,25 @@ def legenda(warna):
     items = "".join(f'<span><i style="background:{c}"></i>{html(label)}</span>' for label,c in warna.items())
     st.html('<div class="sg-key">'+items+'</div>')
 
+def legenda_simbol():
+    items = """
+      <span><i class="sg-symbol sg-hazard"></i>Zona bahaya</span>
+      <span><i class="sg-symbol sg-school">S</i>Sekolah</span>
+      <span><i class="sg-symbol sg-health">+</i>Fasilitas kesehatan</span>
+    """
+    st.html("""<style>
+      .sg-symbol{width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;
+        font:800 11px/1 Arial,sans-serif;font-style:normal;border:2px solid #fff;
+        box-shadow:0 1px 4px #18344b55;vertical-align:middle;margin-right:7px}
+      .sg-school{border-radius:50%;background:#20b9dc;color:#073b53}
+      .sg-health{border-radius:5px;background:#e85e69;color:#fff;font-size:15px}
+      .sg-hazard{border-radius:50%;background:#ffad42}
+      .sg-key{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+      .sg-key span{display:inline-flex;align-items:center;color:#536b80;font-size:12px}
+    </style><div class="sg-key">""" + items + "</div>")
+
+
+
 def batang(data, warna):
     total = sum(data.values())
     bar = ""
@@ -854,8 +873,33 @@ def titik(m,data,warna,kolom,fields):
                 tooltip=folium.GeoJsonTooltip(fields=keys,aliases=list(fields.values())),
                 popup=folium.GeoJsonPopup(fields=keys,aliases=list(fields.values()))
             ).add_to(m)
+    elif kolom == "kategori":
+        # Simbol khusus pada peta keterpaparan: akademik untuk sekolah, palang untuk faskes.
+        simbol = {
+            "Sekolah": ("#20b9dc", "S", "circle"),
+            "Faskes": ("#e85e69", "+", "rounded"),
+        }
+        for kategori in sorted(data[kolom].dropna().astype(str).unique()):
+            subset = data[data[kolom].astype(str) == kategori]
+            warna_simbol, glyph, bentuk = simbol.get(kategori, ("#64748b", "•", "circle"))
+            radius = "50%" if bentuk == "circle" else "7px"
+            marker_html = f"""<div style="width:27px;height:27px;border-radius:{radius};
+                background:{warna_simbol};border:2px solid #fff;
+                box-shadow:0 2px 7px #17324d77;display:flex;align-items:center;
+                justify-content:center;color:#fff;font:900 17px/1 Arial,sans-serif;">{glyph}</div>"""
+            icon_kategori = folium.DivIcon(
+                html=marker_html, icon_size=(27,27), icon_anchor=(13,13),
+                class_name="sigma-exposure-marker"
+            )
+            folium.GeoJson(
+                fitur(subset), name=kategori,
+                marker=folium.Marker(icon=icon_kategori),
+                highlight_function=lambda f:{"weight":2,"color":"#1685c4"},
+                tooltip=folium.GeoJsonTooltip(fields=keys,aliases=list(fields.values())),
+                popup=folium.GeoJsonPopup(fields=keys,aliases=list(fields.values()))
+            ).add_to(m)
     else:
-        # Pin SIGMA untuk layer fasilitas selain sekolah.
+        # Pin SIGMA untuk layer fasilitas lainnya.
         pin_svg = """<div class="sigma-point"><svg width="23" height="30" viewBox="0 0 160 210" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M80 4C37 4 5 37 5 80c0 55 75 126 75 126s75-71 75-126C155 37 123 4 80 4Z" fill="#FFBF00" stroke="#fff" stroke-width="7"/>
           <circle cx="80" cy="80" r="55" fill="#244A9B"/>
@@ -1124,7 +1168,7 @@ def bahaya(kec):
                         "permasalahan":"Masalah","kode_kec":"Kode kecamatan"})
         batas_peta(m,zona if len(zona) else kec)
         tampil(m,"bahaya")
-        legenda({"Zona bahaya":"#ffad42",**FASILITAS})
+        legenda_simbol()
     tabel(data,"Daftar objek terpapar")
 
 def lahan(kec):
