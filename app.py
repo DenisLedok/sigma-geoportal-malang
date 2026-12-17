@@ -88,7 +88,7 @@ from base64 import b64encode
 def panorama(path, modified):
     return b64encode(Path(path).read_bytes()).decode("ascii")
 
-LOGO = """<img class="ml-mark" alt="" width="38" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCA0NCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSJub25lIgogICAgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBhcmlhLWhpZGRlbj0idHJ1ZSI+CiAgICA8cGF0aCBkPSJNMyAxNiAyMiA2bDE5IDEwLTE5IDEwTDMgMTZaTTMgMjNsMTkgMTAgMTktMTBNMyAzMGwxOSAxMCAxOS0xMCIvPgogICAgPHBhdGggZD0ibTEzIDE1IDctNCAxMSA2LTcgNCIgc3Ryb2tlLXdpZHRoPSIyLjQiLz48L3N2Zz4=">"""
+LOGO = """<img class="ml-mark" alt="Lambang Kota Malang" width="42" height="42" src="https://upload.wikimedia.org/wikipedia/commons/c/cf/Seal_of_Malang_City_%28Logo_Kota_Malang%29.svg">"""
 
 STYLE_HOME = """
 <style>
@@ -263,6 +263,22 @@ def judul(total):
     [data-testid=stDownloadButton] button{min-height:2.65rem}
     [data-testid=stExpander] summary p{font-size:.92rem}
     [data-testid=stCustomComponentV1],iframe[title*="folium"]{border-radius:13px}
+    /* SIGMA visual refresh */
+    @keyframes sg-enter{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+    .stMainBlockContainer:has(.sg-head){animation:sg-enter .58s cubic-bezier(.2,.75,.25,1) both}
+    .sg-head{animation:sg-enter .65s ease both}
+    .sg-brand .ml-mark{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 5px 10px #0002);transition:transform .3s ease}
+    .sg-brand:hover .ml-mark{transform:rotate(-7deg) scale(1.07)}
+    .sg-brand h1{letter-spacing:2.8px!important}
+    [data-testid=stMetric]{transition:transform .22s ease,box-shadow .22s ease}
+    [data-testid=stMetric]:hover{transform:translateY(-3px)}
+    [data-testid=stTabs] button[role=tab]{transition:color .2s ease,background .2s ease}
+    [data-testid=stTabs] button[role=tab][aria-selected=true]{text-shadow:0 0 18px rgba(82,217,250,.24)}
+    [data-testid=stButton] button,[data-testid=stDownloadButton] button{transition:transform .18s ease,box-shadow .18s ease}
+    [data-testid=stButton] button:hover,[data-testid=stDownloadButton] button:hover{transform:translateY(-2px);box-shadow:0 8px 22px #102d4320}
+    [data-testid=stCustomComponentV1],iframe[title*="folium"]{border:1px solid #8ca3ad55;box-shadow:0 14px 38px #122c3b16;transition:box-shadow .25s ease}
+    [data-testid=stCustomComponentV1]:hover,iframe[title*="folium"]:hover{box-shadow:0 18px 48px #122c3b24}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
     .sg-key{display:flex;flex-wrap:wrap;gap:7px 18px;align-items:center;font-size:.84rem}
     .sg-key span,.sg-bar-label{display:flex;align-items:center;gap:7px}
     .sg-key i,.sg-bar-label i{height:10px;width:10px;display:inline-block;
@@ -369,8 +385,17 @@ def peta(kec, kode=None, garis=True):
     .sigma-malam{filter:invert(100%) hue-rotate(180deg) brightness(96%) contrast(87%) saturate(55%)}
     .leaflet-control-layers,.leaflet-popup-content,.leaflet-tooltip{font:13px/1.45 Arial,sans-serif}
     </style>"""))
-    folium.TileLayer("OpenStreetMap",name="OSM · Gelap",class_name="sigma-malam",max_zoom=19).add_to(m)
-    folium.TileLayer("OpenStreetMap",name="OSM · Asli",show=False,max_zoom=19).add_to(m)
+    folium.TileLayer("OpenStreetMap",name="Peta Jalan · Gelap",class_name="sigma-malam",max_zoom=19,
+                     attr="© OpenStreetMap contributors").add_to(m)
+    folium.TileLayer("OpenStreetMap",name="Peta Jalan · Standar",show=False,max_zoom=19,
+                     attr="© OpenStreetMap contributors").add_to(m)
+    folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                     attr="Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+                     name="Satelit · Esri World Imagery",overlay=False,control=True,show=False,max_zoom=19).add_to(m)
+    folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+                     attr="Tiles © Esri",name="Topografi · Esri",overlay=False,control=True,show=False,max_zoom=19).add_to(m)
+    folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
+                     attr="Tiles © Esri",name="Relief / Hillshade",overlay=True,control=True,show=False,opacity=0.55,max_zoom=16).add_to(m)
     if garis and not kec.empty:
         def style(f):
             aktif=kode is not None and f["properties"]["kode_kec"]==kode
