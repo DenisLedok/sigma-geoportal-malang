@@ -1317,7 +1317,7 @@ def katalog(kec):
 
 
 def render_3d(kec):
-    """Peta 3D berbasis MapLibre dengan citra satelit dan terrain DEM."""
+    """Globe-to-city cinematic fly-in, lalu eksplorasi 3D Kota Malang."""
     geojson=fitur(kec) if kec is not None and not kec.empty else {"type":"FeatureCollection","features":[]}
     geojson_json=json.dumps(geojson,ensure_ascii=False).replace("</","<\\/")
     center=[PUSAT[1],PUSAT[0]]
@@ -1327,37 +1327,66 @@ def render_3d(kec):
     <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
     <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
     <style>
-      html,body{{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,Arial,sans-serif;background:#102333}}
+      *{{box-sizing:border-box}}
+      html,body{{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,Arial,sans-serif;background:#071a2b}}
       #map{{position:absolute;inset:0}}
-      .panel{{position:absolute;z-index:5;top:14px;left:14px;padding:13px 15px;border:1px solid #ffffff38;
-        border-radius:15px;background:rgba(10,29,45,.82);color:#f5fbff;backdrop-filter:blur(14px);
-        box-shadow:0 12px 32px #07152255;max-width:min(330px,calc(100vw - 58px))}}
-      .panel b{{display:block;font-size:14px;letter-spacing:.08em}} .panel small{{display:block;color:#b9cfdd;margin-top:5px;line-height:1.4}}
+      .panel{{position:absolute;z-index:5;top:14px;left:14px;padding:13px 16px;border:1px solid #ffffff70;
+        border-radius:16px;background:rgba(255,255,255,.91);color:#173b59;backdrop-filter:blur(16px);
+        box-shadow:0 12px 32px #07152225;max-width:min(340px,calc(100vw - 58px))}}
+      .panel b{{display:block;font-size:14px;letter-spacing:.08em}} .panel small{{display:block;color:#54738b;margin-top:5px;line-height:1.45}}
       .controls{{position:absolute;z-index:5;right:14px;top:14px;display:flex;flex-direction:column;gap:8px}}
-      button{{border:1px solid #ffffff42;background:rgba(10,29,45,.88);color:white;border-radius:10px;padding:10px 13px;
-        cursor:pointer;font-weight:600;box-shadow:0 6px 20px #07152244;transition:transform .18s,background .18s}}
-      button:hover{{transform:translateY(-2px);background:#1d526c}}
+      button{{border:1px solid #ffffff;background:rgba(255,255,255,.94);color:#174568;border-radius:11px;padding:10px 14px;
+        cursor:pointer;font-weight:700;box-shadow:0 6px 20px #07152222;transition:transform .2s,background .2s}}
+      button:hover{{transform:translateY(-2px);background:#eaf6ff}}
       .bottom{{position:absolute;z-index:5;bottom:14px;left:14px;right:14px;display:flex;justify-content:space-between;
         gap:10px;align-items:end;pointer-events:none}}
-      .hint{{background:#0a1d2dcc;color:#e5f3fa;padding:9px 12px;border-radius:10px;font-size:11px;backdrop-filter:blur(10px)}}
+      .hint{{background:rgba(255,255,255,.91);color:#254c68;padding:9px 12px;border-radius:10px;font-size:11px;
+        backdrop-filter:blur(10px);box-shadow:0 4px 18px #07152220}}
       .maplibregl-ctrl-group{{border-radius:10px!important;overflow:hidden}}
-      @media(max-width:600px){{.panel{{top:10px;left:10px}}.controls{{top:auto;bottom:55px;right:10px}}button{{padding:9px 11px}}}}
+      .intro{{position:absolute;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;
+        flex-direction:column;gap:13px;text-align:center;color:#fff;pointer-events:none;
+        background:radial-gradient(ellipse at center,rgba(7,24,42,.12),rgba(4,17,31,.35) 72%);
+        opacity:1;transition:opacity 1s ease,visibility 1s ease}}
+      .intro.done{{opacity:0;visibility:hidden}}
+      .intro-kicker{{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#c9eaff;font-weight:750}}
+      .intro-title{{font-size:clamp(25px,4vw,42px);font-weight:800;letter-spacing:-.035em;text-shadow:0 4px 24px #00101f}}
+      .intro-sub{{font-size:13px;color:#e0f2ff;letter-spacing:.04em}}
+      .intro-mark{{width:66px;height:66px;border-radius:50%;border:1px solid #ffffff8c;display:grid;place-items:center;
+        background:linear-gradient(145deg,#ffffff40,#ffffff0b);box-shadow:0 0 45px #63c9ff55,inset 0 1px #ffffffaa;
+        animation:orbitPulse 2.2s ease-in-out infinite}}
+      .intro-mark span{{width:27px;height:27px;border:3px solid #fff;border-right-color:#59d8ff;border-radius:50%;
+        animation:spin 1.4s linear infinite}}
+      .progress{{width:min(250px,62vw);height:3px;border-radius:9px;background:#ffffff45;overflow:hidden;margin-top:8px}}
+      .progress i{{display:block;width:0;height:100%;background:#7de2ff;box-shadow:0 0 12px #7de2ff;transition:width .5s ease}}
+      @keyframes spin{{to{{transform:rotate(360deg)}}}}
+      @keyframes orbitPulse{{0%,100%{{transform:scale(.94);box-shadow:0 0 28px #63c9ff33}}50%{{transform:scale(1.06);box-shadow:0 0 58px #63c9ff88}}}}
+      @media(max-width:600px){{.panel{{top:10px;left:10px}}.controls{{top:auto;bottom:58px;right:10px}}button{{padding:9px 11px}}
+        .bottom{{bottom:10px}}.hint{{font-size:9px;padding:7px 9px}}}}
+      @media(prefers-reduced-motion:reduce){{.intro-mark span{{animation:none}}.intro-mark{{animation:none}}.intro{{transition:none}}}}
     </style></head><body>
     <div id="map"></div>
-    <div class="panel"><b>SIGMA · MODE 3D</b><small>Eksplorasi wilayah Kota Malang dengan citra satelit dan elevasi terrain. Putar peta dengan menahan tombol kanan mouse atau dua jari.</small></div>
+    <div class="intro" id="intro">
+      <div class="intro-mark"><span></span></div>
+      <div class="intro-kicker">SIGMA · Geospatial intelligence</div>
+      <div class="intro-title" id="introTitle">Menjelajahi Bumi</div>
+      <div class="intro-sub" id="introSub">Dari perspektif global menuju Kota Malang</div>
+      <div class="progress"><i id="progressBar"></i></div>
+    </div>
+    <div class="panel"><b>SIGMA · MODE 3D</b><small>Eksplorasi wilayah Kota Malang dengan citra satelit, batas administrasi, dan elevasi terrain. Putar peta dengan mouse atau layar sentuh.</small></div>
     <div class="controls">
-      <button id="tilt">Aktifkan sudut 3D</button>
+      <button id="tilt">Sudut 3D</button>
       <button id="flat">Tampilan 2D</button>
       <button id="sat">Satelit</button>
       <button id="relief">Relief terrain</button>
-      <button id="reset">Reset sudut</button>
+      <button id="reset">Ulangi tur masuk</button>
     </div>
-    <div class="bottom"><div class="hint">Data batas kecamatan SIGMA · © Esri · © OpenStreetMap contributors</div><div class="hint">Terrain DEM: AWS Terrain Tiles</div></div>
+    <div class="bottom"><div class="hint">Batas administrasi · Data SIGMA Kota Malang</div><div class="hint">Citra © Esri · Elevasi © AWS Terrain Tiles</div></div>
     <script>
     const boundary={geojson_json};
     const center={json.dumps(center)};
-    const map=new maplibregl.Map({{container:'map',center:center,zoom:11.2,pitch:58,bearing:-18,
-      maxPitch:80,style:{{version:8,sources:{{
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const map=new maplibregl.Map({{container:'map',center:center,zoom:1.15,pitch:0,bearing:0,
+      maxPitch:80,projection:{{type:'globe'}},style:{{version:8,sources:{{
         satellite:{{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}'],tileSize:256,
           attribution:'Tiles © Esri, Maxar, Earthstar Geographics'}},
         dem:{{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{{z}}/{{x}}/{{y}}.png'],
@@ -1365,23 +1394,89 @@ def render_3d(kec):
       }},layers:[{{id:'satellite',type:'raster',source:'satellite'}}]}}}});
     map.addControl(new maplibregl.NavigationControl({{visualizePitch:true}}),'bottom-right');
     map.addControl(new maplibregl.ScaleControl({{maxWidth:110,unit:'metric'}}),'bottom-left');
+
+    let introRunning=false;
+    function setStage(title,sub,progress){{
+      document.getElementById('introTitle').textContent=title;
+      document.getElementById('introSub').textContent=sub;
+      document.getElementById('progressBar').style.width=progress+'%';
+    }}
+    function revealBoundary(){{
+      const duration=1500,start=performance.now();
+      function frame(now){{
+        const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);
+        map.setPaintProperty('kecamatan-fill','fill-opacity',.17*ease);
+        map.setPaintProperty('kecamatan-glow','line-opacity',.48*ease);
+        map.setPaintProperty('kecamatan-line','line-opacity',.98*ease);
+        if(t<1)requestAnimationFrame(frame);
+        else{{
+          setStage('Kota Malang','Lima kecamatan · Batas administrasi SIGMA',100);
+          setTimeout(()=>document.getElementById('intro').classList.add('done'),700);
+        }}
+      }}
+      requestAnimationFrame(frame);
+    }}
+    function cinematicEntry(){{
+      if(introRunning)return;
+      introRunning=true;
+      document.getElementById('intro').classList.remove('done');
+      setStage('Menjelajahi Bumi','Memulai perjalanan dari tampilan global',8);
+      map.stop();
+      map.setProjection({{type:'globe'}});
+      map.jumpTo({{center:center,zoom:1.15,pitch:0,bearing:0}});
+      map.setPaintProperty('kecamatan-fill','fill-opacity',0);
+      map.setPaintProperty('kecamatan-glow','line-opacity',0);
+      map.setPaintProperty('kecamatan-line','line-opacity',0);
+      setTimeout(()=>setStage('Menuju Indonesia','Memperbesar kawasan Asia Tenggara',28),900);
+      setTimeout(()=>setStage('Mendekati Jawa Timur','Mengunci posisi geografis Kota Malang',58),3000);
+      setTimeout(()=>setStage('Memasuki Kota Malang','Menampilkan batas administrasi wilayah',82),5200);
+      map.flyTo({{center:center,zoom:11.35,pitch:58,bearing:-18,duration:reduced?50:7600,
+        curve:1.48,speed:.72,essential:true}});
+      map.once('moveend',()=>{{
+        setStage('Batas administrasi','Menampilkan lima kecamatan Kota Malang',92);
+        revealBoundary();
+        introRunning=false;
+      }});
+    }}
+
     map.on('load',()=>{{
       map.setTerrain({{source:'dem',exaggeration:1.35}});
       map.addSource('kecamatan',{{type:'geojson',data:boundary}});
-      map.addLayer({{id:'kecamatan-fill',type:'fill',source:'kecamatan',paint:{{'fill-color':'#53d9f8','fill-opacity':0.10}}}});
-      map.addLayer({{id:'kecamatan-line',type:'line',source:'kecamatan',paint:{{'line-color':'#b8edff','line-width':2,'line-opacity':0.9}}}});
+      map.addLayer({{id:'kecamatan-fill',type:'fill',source:'kecamatan',
+        paint:{{'fill-color':'#21b9ee','fill-opacity':0,'fill-outline-color':'#ffffff'}}}});
+      map.addLayer({{id:'kecamatan-glow',type:'line',source:'kecamatan',
+        paint:{{'line-color':'#20cfff','line-width':8,'line-opacity':0,'line-blur':3}}}});
+      map.addLayer({{id:'kecamatan-line',type:'line',source:'kecamatan',
+        paint:{{'line-color':'#ffffff','line-width':2.8,'line-opacity':0,
+          'line-gap-width':0}}}});
+      map.addLayer({{id:'kecamatan-label',type:'symbol',source:'kecamatan',
+        layout:{{'text-field':['coalesce',['get','nama_kec'],'Kecamatan'],
+          'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-size':13,
+          'text-allow-overlap':false,'text-anchor':'center'}},
+        paint:{{'text-color':'#123b5a','text-halo-color':'#ffffff','text-halo-width':2.2,
+          'text-opacity':0}}}});
+      map.setPaintProperty('kecamatan-label','text-opacity',.95);
       map.on('click','kecamatan-fill',e=>{{
         const p=e.features[0].properties||{{}};
-        new maplibregl.Popup().setLngLat(e.lngLat).setHTML('<b>'+String(p.nama_kec||'Kecamatan')+'</b>').addTo(map);
+        const title=String(p.nama_kec||'Kecamatan').replace(/[<>&"']/g,'');
+        new maplibregl.Popup({{closeButton:true,offset:12}})
+          .setLngLat(e.lngLat).setHTML('<b>'+title+'</b>').addTo(map);
       }});
       map.on('mouseenter','kecamatan-fill',()=>map.getCanvas().style.cursor='pointer');
       map.on('mouseleave','kecamatan-fill',()=>map.getCanvas().style.cursor='');
+      if(reduced){{
+        map.jumpTo({{center:center,zoom:11.35,pitch:58,bearing:-18}});
+        revealBoundary();
+        document.getElementById('intro').classList.add('done');
+      }}else{{
+        setTimeout(cinematicEntry,450);
+      }}
     }});
     document.getElementById('tilt').onclick=()=>map.easeTo({{pitch:68,bearing:-25,duration:1000}});
     document.getElementById('flat').onclick=()=>map.easeTo({{pitch:0,bearing:0,duration:900}});
     document.getElementById('sat').onclick=()=>map.setPaintProperty('satellite','raster-opacity',1);
     document.getElementById('relief').onclick=()=>map.setTerrain({{source:'dem',exaggeration:2.1}});
-    document.getElementById('reset').onclick=()=>map.flyTo({{center:center,zoom:11.2,pitch:58,bearing:-18,duration:1300}});
+    document.getElementById('reset').onclick=cinematicEntry;
     </script></body></html>
     """
     st.html("""
@@ -1390,7 +1485,7 @@ def render_3d(kec):
       padding:14px 0 18px;border-bottom:1px solid #87969a55;margin-bottom:14px}
     .sg-3d-head h2{margin:0;font-size:1.55rem}.sg-3d-head p{margin:4px 0 0;opacity:.72;font-size:.9rem}
     </style>
-    <div class="sg-3d-head"><div><h2>Eksplorasi Spasial 3D</h2><p>Mode perspektif, citra satelit, dan elevasi permukaan.</p></div></div>
+    <div class="sg-3d-head"><div><h2>Eksplorasi Spasial 3D</h2><p>Perjalanan visual dari globe bumi menuju batas administrasi Kota Malang.</p></div></div>
     """)
     components.html(page,height=690,scrolling=False)
 
