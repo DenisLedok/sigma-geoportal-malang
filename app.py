@@ -13,6 +13,7 @@ import re
 import folium
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from sqlalchemy.exc import SQLAlchemyError, ProgrammingError
 from streamlit_folium import st_folium
 from db import df, gdf
@@ -306,7 +307,8 @@ def judul(total):
                   for k,label in [('kecamatan','Kecamatan'),('sekolah','Sekolah'),('faskes','Faskes')])
     st.html(f"""<div class="sg-head"><a class="sg-brand" href="?view=beranda" target="_self" aria-label="Kembali ke beranda SIGMA">{LOGO}
        <div><h1>SIGMA</h1><small>Kota Malang</small></div><span class="sg-home">← Beranda</span></a>
-       <div class="sg-stats" aria-label="Total Kota Malang">{stats}</div></div>""")
+       <div class="sg-stats" aria-label="Total Kota Malang">{stats}</div>
+       <a href="?view=3d" target="_self" style="padding:10px 15px;border-radius:999px;background:#173f56;color:#fff;text-decoration:none;font-weight:650">Mode 3D ↗</a></div>""")
 
 def sub(nama, detail=""):
     st.html(f'<div class="sg-sub"><b>{html(nama)}</b><span class="sg-kicker">{escape(detail)}</span></div>')
@@ -681,6 +683,85 @@ def katalog(kec):
                            "application/json",icon=":material/download:",on_click="ignore")
     sql_info(SQL_META)
 
+
+def render_3d(kec):
+    """Peta 3D berbasis MapLibre dengan citra satelit dan terrain DEM."""
+    geojson=fitur(kec) if kec is not None and not kec.empty else {"type":"FeatureCollection","features":[]}
+    geojson_json=json.dumps(geojson,ensure_ascii=False).replace("</","<\\/")
+    center=[PUSAT[1],PUSAT[0]]
+    page=f"""
+    <!doctype html><html lang="id"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <style>
+      html,body{{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,Arial,sans-serif;background:#102333}}
+      #map{{position:absolute;inset:0}}
+      .panel{{position:absolute;z-index:5;top:14px;left:14px;padding:13px 15px;border:1px solid #ffffff38;
+        border-radius:15px;background:rgba(10,29,45,.82);color:#f5fbff;backdrop-filter:blur(14px);
+        box-shadow:0 12px 32px #07152255;max-width:min(330px,calc(100vw - 58px))}}
+      .panel b{{display:block;font-size:14px;letter-spacing:.08em}} .panel small{{display:block;color:#b9cfdd;margin-top:5px;line-height:1.4}}
+      .controls{{position:absolute;z-index:5;right:14px;top:14px;display:flex;flex-direction:column;gap:8px}}
+      button{{border:1px solid #ffffff42;background:rgba(10,29,45,.88);color:white;border-radius:10px;padding:10px 13px;
+        cursor:pointer;font-weight:600;box-shadow:0 6px 20px #07152244;transition:transform .18s,background .18s}}
+      button:hover{{transform:translateY(-2px);background:#1d526c}}
+      .bottom{{position:absolute;z-index:5;bottom:14px;left:14px;right:14px;display:flex;justify-content:space-between;
+        gap:10px;align-items:end;pointer-events:none}}
+      .hint{{background:#0a1d2dcc;color:#e5f3fa;padding:9px 12px;border-radius:10px;font-size:11px;backdrop-filter:blur(10px)}}
+      .maplibregl-ctrl-group{{border-radius:10px!important;overflow:hidden}}
+      @media(max-width:600px){{.panel{{top:10px;left:10px}}.controls{{top:auto;bottom:55px;right:10px}}button{{padding:9px 11px}}}}
+    </style></head><body>
+    <div id="map"></div>
+    <div class="panel"><b>SIGMA · MODE 3D</b><small>Eksplorasi wilayah Kota Malang dengan citra satelit dan elevasi terrain. Putar peta dengan menahan tombol kanan mouse atau dua jari.</small></div>
+    <div class="controls">
+      <button id="tilt">Aktifkan sudut 3D</button>
+      <button id="flat">Tampilan 2D</button>
+      <button id="sat">Satelit</button>
+      <button id="relief">Relief terrain</button>
+      <button id="reset">Reset sudut</button>
+    </div>
+    <div class="bottom"><div class="hint">Data batas kecamatan SIGMA · © Esri · © OpenStreetMap contributors</div><div class="hint">Terrain DEM: AWS Terrain Tiles</div></div>
+    <script>
+    const boundary={geojson_json};
+    const center={json.dumps(center)};
+    const map=new maplibregl.Map({{container:'map',center:center,zoom:11.2,pitch:58,bearing:-18,
+      maxPitch:80,style:{{version:8,sources:{{
+        satellite:{{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}'],tileSize:256,
+          attribution:'Tiles © Esri, Maxar, Earthstar Geographics'}},
+        dem:{{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{{z}}/{{x}}/{{y}}.png'],
+          tileSize:256,encoding:'terrarium',maxzoom:15,attribution:'Elevation data © AWS Terrain Tiles'}}
+      }},layers:[{{id:'satellite',type:'raster',source:'satellite'}}]}}}});
+    map.addControl(new maplibregl.NavigationControl({{visualizePitch:true}}),'bottom-right');
+    map.addControl(new maplibregl.ScaleControl({{maxWidth:110,unit:'metric'}}),'bottom-left');
+    map.on('load',()=>{{
+      map.setTerrain({{source:'dem',exaggeration:1.35}});
+      map.addSource('kecamatan',{{type:'geojson',data:boundary}});
+      map.addLayer({{id:'kecamatan-fill',type:'fill',source:'kecamatan',paint:{{'fill-color':'#53d9f8','fill-opacity':0.10}}}});
+      map.addLayer({{id:'kecamatan-line',type:'line',source:'kecamatan',paint:{{'line-color':'#b8edff','line-width':2,'line-opacity':0.9}}}});
+      map.on('click','kecamatan-fill',e=>{{
+        const p=e.features[0].properties||{{}};
+        new maplibregl.Popup().setLngLat(e.lngLat).setHTML('<b>'+String(p.nama_kec||'Kecamatan')+'</b>').addTo(map);
+      }});
+      map.on('mouseenter','kecamatan-fill',()=>map.getCanvas().style.cursor='pointer');
+      map.on('mouseleave','kecamatan-fill',()=>map.getCanvas().style.cursor='');
+    }});
+    document.getElementById('tilt').onclick=()=>map.easeTo({{pitch:68,bearing:-25,duration:1000}});
+    document.getElementById('flat').onclick=()=>map.easeTo({{pitch:0,bearing:0,duration:900}});
+    document.getElementById('sat').onclick=()=>map.setPaintProperty('satellite','raster-opacity',1);
+    document.getElementById('relief').onclick=()=>map.setTerrain({{source:'dem',exaggeration:2.1}});
+    document.getElementById('reset').onclick=()=>map.flyTo({{center:center,zoom:11.2,pitch:58,bearing:-18,duration:1300}});
+    </script></body></html>
+    """
+    st.html("""
+    <style>
+    .sg-3d-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+      padding:14px 0 18px;border-bottom:1px solid #87969a55;margin-bottom:14px}
+    .sg-3d-head h2{margin:0;font-size:1.55rem}.sg-3d-head p{margin:4px 0 0;opacity:.72;font-size:.9rem}
+    </style>
+    <div class="sg-3d-head"><div><h2>Eksplorasi Spasial 3D</h2><p>Mode perspektif, citra satelit, dan elevasi permukaan.</p></div></div>
+    """)
+    components.html(page,height=690,scrolling=False)
+
 def main():
     try:
         try:
@@ -689,7 +770,14 @@ def main():
             # Beberapa versi skema praktikum memakai nama tabel faskes berbeda.
             total=df(SQL_TOTAL.replace("count(*) FROM fasilitas_kesehatan",
                                        "sum(jumlah_faskes) FROM v_ringkasan_kecamatan")).iloc[0]
-        if st.query_params.get("view") != "peta":
+        view=st.query_params.get("view","beranda")
+        if view == "3d":
+            kec=gdf(SQL_KEC)
+            judul(total)
+            render_3d(kec)
+            st.html('<div class="sg-foot">SIGMA Geoportal Kota Malang · Mode eksplorasi 3D</div>')
+            return
+        if view != "peta":
             beranda(total)
             return
         judul(total)
