@@ -103,21 +103,22 @@ pg\_restore -U postgres -d geoportal\_saya "lokasi\\database\\backup.dump"
 
 Jika basis data sudah tersedia dan berisi data praktikum, langkah pemulihan tidak perlu dilakukan ulang.
 
-### 4.3. Mengatur variabel koneksi
+### 4.3. Mengatur koneksi database
 
-Pada Windows CMD, atur variabel lingkungan berikut pada jendela CMD yang akan digunakan untuk menjalankan aplikasi:
+Aplikasi membaca konfigurasi database dari environment variables atau Streamlit Secrets. Untuk menjalankan secara lokal, buat file `.streamlit/secrets.toml` di root repository dengan format berikut:
 
-```cmd
-set PGHOST=localhost
-set PGPORT=5432
-set PGUSER=postgres
-set PGPASSWORD=ISI\_PASSWORD\_POSTGRES
-set PGDATABASE=geoportal\_saya
+```toml
+[postgresql]
+host = "localhost"
+port = 5432
+username = "postgres"
+password = "ISI_PASSWORD_POSTGRES"
+database = "geoportal_saya"
 ```
 
-Ganti `ISI\_PASSWORD\_POSTGRES` dengan password PostgreSQL yang benar. Jangan menuliskan password asli ke README, kode sumber, atau repositori Git.
+Ganti nilai contoh sesuai konfigurasi PostgreSQL milik pengguna. File `secrets.toml` tidak boleh diunggah ke GitHub dan telah dikecualikan melalui `.gitignore`.
 
-Modul koneksi `db.py` menggunakan variabel lingkungan tersebut. Jika `PGPASSWORD` tidak tersedia, kode memiliki nilai bawaan; pastikan konfigurasi lingkungan sudah benar sebelum menjalankan aplikasi.
+Untuk deployment Streamlit, masukkan konfigurasi yang sama melalui menu **App settings → Secrets**. Jangan menaruh password database di `app.py`, `db.py`, README, atau file yang di-commit. Modul `db.py` mendukung format bagian `[postgresql]` maupun environment variables dengan nama `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, dan `PGDATABASE`.
 
 ### 4.4. Menjalankan GeoServer
 
@@ -133,25 +134,16 @@ Modul koneksi `db.py` menggunakan variabel lingkungan tersebut. Jika `PGPASSWORD
 
 ### 4.5. Menjalankan aplikasi Streamlit
 
-Folder aplikasi yang digunakan:
+Buka terminal pada folder utama repository, yaitu folder yang berisi `app.py`, `db.py`, dan `requirements.txt`.
 
-```text
-C:\\iig\\paket\_praktikum\_iig\_m12-13\\m13\_fungsi\_spasial\\python
-```
+Pasang dependensi:
 
-Buka CMD, kemudian jalankan:
-
-```cmd
-cd /d C:\\iig\\paket\_praktikum\_iig\_m12-13\\m13\_fungsi\_spasial\\python
-```
-
-Pasang dependensi jika belum tersedia:
-
-```cmd
+```powershell
 python -m pip install -r requirements.txt
 ```
 
-Atur variabel koneksi PostgreSQL pada jendela CMD yang sama, kemudian jalankan:
+Pastikan konfigurasi database sudah tersedia melalui `.streamlit/secrets.toml` atau environment variables, kemudian jalankan aplikasi:
+
 
 ```cmd
 python -m streamlit run app.py
