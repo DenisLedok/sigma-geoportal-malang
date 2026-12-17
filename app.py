@@ -1320,20 +1320,20 @@ def render_3d(kec):
     """Globe-to-city cinematic fly-in, lalu eksplorasi 3D Kota Malang."""
     geojson=fitur(kec) if kec is not None and not kec.empty else {"type":"FeatureCollection","features":[]}
     geojson_json=json.dumps(geojson,ensure_ascii=False).replace("</","<\\/")
-    # Gabungkan lima poligon kecamatan menjadi satu geometri untuk garis terluar Kota Malang.
+    # Dissolve geometri lima kecamatan menjadi satu batas terluar Kota Malang.
+    # Gunakan GeoJSON interface Shapely secara langsung agar tidak bergantung
+    # pada assignment GeoDataFrame yang dapat gagal diam-diam.
     kota_geojson={"type":"FeatureCollection","features":[]}
     if kec is not None and not kec.empty:
-        try:
-            kota=kec.iloc[[0]].copy()
-            try:
-                geometri_kota=kec.geometry.union_all()
-            except AttributeError:
-                geometri_kota=kec.geometry.unary_union
-            kota.geometry=[geometri_kota]
-            kota_geojson=fitur(kota)
-        except Exception:
-            # Jika proses dissolve gagal, layer kecamatan tetap ditampilkan.
-            kota_geojson={"type":"FeatureCollection","features":[]}
+        geometri_kota=kec.geometry.unary_union
+        kota_geojson={
+            "type":"FeatureCollection",
+            "features":[{
+                "type":"Feature",
+                "properties":{"nama":"Batas Administrasi Kota Malang"},
+                "geometry":geometri_kota.__geo_interface__
+            }]
+        }
     kota_json=json.dumps(kota_geojson,ensure_ascii=False).replace("</","<\\/")
     center=[PUSAT[1],PUSAT[0]]
     page=f"""
@@ -1390,7 +1390,7 @@ def render_3d(kec):
     <div class="panel"><b>SIGMA · MODE 3D</b><small>Eksplorasi wilayah Kota Malang dengan citra satelit, batas administrasi, dan elevasi terrain. Putar peta dengan mouse atau layar sentuh.</small></div>
     <div class="controls">
       <button id="tilt">Sudut 3D</button>
-      <button id="flat">Tampilan 2D</button>
+      <button id="flat">Mode 2D</button>
       <button id="sat">Satelit</button>
       <button id="relief">Relief terrain</button>
       <button id="reset">Ulangi tur masuk</button>
@@ -1424,7 +1424,7 @@ def render_3d(kec):
         map.setPaintProperty('kecamatan-fill','fill-opacity',.17*ease);
         map.setPaintProperty('kecamatan-glow','line-opacity',.48*ease);
         map.setPaintProperty('kecamatan-line','line-opacity',.78*ease);
-        if(map.getLayer('batas-kota-glow')) map.setPaintProperty('batas-kota-glow','line-opacity',.8*ease);
+        if(map.getLayer('batas-kota-glow')) map.setPaintProperty('batas-kota-glow','line-opacity',.95*ease);
         if(map.getLayer('batas-kota-line')) map.setPaintProperty('batas-kota-line','line-opacity',1*ease);
         if(t<1)requestAnimationFrame(frame);
         else{{
@@ -1486,10 +1486,10 @@ def render_3d(kec):
           'line-gap-width':0}}}});
       // Garis terluar hasil dissolve lima kecamatan: batas resmi wilayah Kota Malang.
       map.addLayer({{id:'batas-kota-glow',type:'line',source:'batas-kota',
-        paint:{{'line-color':'#ffd166','line-width':10,'line-opacity':0,'line-blur':4}}}});
+        paint:{{'line-color':'#ffbf24','line-width':12,'line-opacity':0,'line-blur':5}}}});
       map.addLayer({{id:'batas-kota-line',type:'line',source:'batas-kota',
-        paint:{{'line-color':'#ffffff','line-width':4.2,'line-opacity':0,
-          'line-dasharray':[1.2,0.35]}}}});
+        paint:{{'line-color':'#fff7cf','line-width':5.5,'line-opacity':0,
+          'line-dasharray':[1.2,0.25]}}}});
       map.addLayer({{id:'kecamatan-label',type:'symbol',source:'kecamatan',
         layout:{{'text-field':['coalesce',['get','nama_kec'],'Kecamatan'],
           'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-size':13,
