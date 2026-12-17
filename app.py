@@ -1395,13 +1395,32 @@ def render_3d(kec):
     components.html(page,height=690,scrolling=False)
 
 def main():
+    # Gaya loading bermerek SIGMA untuk proses pengambilan data.
+    st.html("""
+    <style>
+      [data-testid="stSpinner"]{padding:18px 22px!important;margin:12px 0!important;
+        border:1px solid #dce8f2!important;border-radius:16px!important;
+        background:linear-gradient(120deg,#ffffff,#f0f7ff,#fff9e8)!important;
+        box-shadow:0 10px 28px rgba(31,74,112,.10)!important}
+      [data-testid="stSpinner"] > div{gap:13px!important;align-items:center!important}
+      [data-testid="stSpinner"] svg{width:27px!important;height:27px!important;
+        color:#e7ad19!important;stroke:#e7ad19!important;stroke-width:3!important}
+      [data-testid="stSpinner"] p{color:#234766!important;font-weight:700!important;
+        letter-spacing:.2px!important;font-size:14px!important}
+      [data-testid="stSpinner"] p:after{content:"  SIGMA Geoportal Kota Malang";
+        display:block;font-size:10px;font-weight:600;letter-spacing:1.2px;
+        color:#7b91a5;margin-top:4px;text-transform:uppercase}
+      @media(prefers-reduced-motion:reduce){[data-testid="stSpinner"] *{animation-duration:.01ms!important}}
+    </style>
+    """)
     try:
-        try:
-            total=df(SQL_TOTAL).iloc[0]
-        except ProgrammingError:
-            # Beberapa versi skema praktikum memakai nama tabel faskes berbeda.
-            total=df(SQL_TOTAL.replace("count(*) FROM fasilitas_kesehatan",
-                                       "sum(jumlah_faskes) FROM v_ringkasan_kecamatan")).iloc[0]
+        with st.spinner("Sedang menyiapkan data spasial..."):
+            try:
+                total=df(SQL_TOTAL).iloc[0]
+            except ProgrammingError:
+                # Beberapa versi skema praktikum memakai nama tabel faskes berbeda.
+                total=df(SQL_TOTAL.replace("count(*) FROM fasilitas_kesehatan",
+                                           "sum(jumlah_faskes) FROM v_ringkasan_kecamatan")).iloc[0]
         view=st.query_params.get("view","beranda")
         if view == "3d":
             kec=gdf(SQL_KEC)
