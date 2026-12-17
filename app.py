@@ -90,7 +90,13 @@ from base64 import b64encode
 def panorama(path, modified):
     return b64encode(Path(path).read_bytes()).decode("ascii")
 
-LOGO = """<img class="ml-mark" alt="Lambang Kota Malang" width="42" height="42" src="https://upload.wikimedia.org/wikipedia/commons/c/cf/Seal_of_Malang_City_%28Logo_Kota_Malang%29.svg">"""
+LOGO = """<svg class="ml-mark sigma-logo-mark" width="54" height="62" viewBox="0 0 160 210" role="img" aria-label="Logo SIGMA Geoportal Kota Malang" xmlns="http://www.w3.org/2000/svg">
+<path d="M80 4C37 4 5 37 5 80c0 55 75 126 75 126s75-71 75-126C155 37 123 4 80 4Z" fill="#FFBF00"/>
+<circle cx="80" cy="80" r="57" fill="#244A9B"/>
+<path d="m80 42 34 18-34 18-34-18 34-18Z" fill="#FFBF00"/>
+<path d="m48 91 32 17 32-17-32 30-32-30Z" fill="#fff"/>
+<path d="m54 111 26 14 26-14-26 25-26-25Z" fill="#fff"/>
+</svg>"""
 
 STYLE_HOME = """
 <style>
@@ -409,6 +415,9 @@ def judul(total):
     .sg-brand>div{align-items:flex-start;flex-direction:column}
     .sg-brand h1{font:700 clamp(22px,2.2vw,32px)/1 Arial,sans-serif;
       letter-spacing:1.9px;padding:0;margin:0;color:inherit;}
+    .sigma-logo-mark{display:block;flex:0 0 auto;filter:drop-shadow(0 5px 8px rgba(22,61,100,.16))}
+    .ml-mark.sigma-logo-mark{width:46px;height:58px}
+    .sg-brand .sigma-logo-mark{width:48px;height:60px}
     .sg-brand small,.sg-head small,.sg-kicker{font:600 11px/1.5 ui-monospace,monospace;
       letter-spacing:1.35px;text-transform:uppercase;opacity:.76;}
     .sg-brand small{margin-top:4px;}
