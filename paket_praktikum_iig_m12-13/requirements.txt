@@ -1,0 +1,9 @@
+streamlit>=1.46
+folium>=0.17
+streamlit-folium>=0.22
+geopandas>=1.0
+sqlalchemy>=2.0
+psycopg[binary]>=3.1
+pandas>=2.0
+requests
+owslib>=0.31

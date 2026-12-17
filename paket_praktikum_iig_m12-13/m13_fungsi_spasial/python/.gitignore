@@ -1,0 +1,17 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment dan kredensial
+.env
+.env.*
+!.env.example
+
+# Virtual environment
+venv/
+.venv/
+
+# File lokal
+*.log
+.DS_Store
+Thumbs.db

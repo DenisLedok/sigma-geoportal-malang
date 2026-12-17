@@ -1,0 +1,23 @@
+Paket Praktikum IIG Minggu 10-14 "Pulau Latihan"
+Departemen Teknik Geomatika ITS - Mata Kuliah Infrastruktur Informasi Geospasial (CM234971)
+
+Paket ini memakai DUA lisensi:
+
+1. KODE (seluruh berkas .sql, .py, .R, .sh, .bat, .sld) -> MIT License
+   Lihat LICENSE-CODE.
+
+2. DATA DAN MATERI (folder data/, templates/, README.md, serta slide dan modul
+   praktikum yang menyertai paket ini) -> Creative Commons Attribution 4.0
+   International (CC BY 4.0). Lihat LICENSE-DATA.
+
+Atribusi yang diminta:
+  "Data latihan Mata Kuliah Infrastruktur Informasi Geospasial -
+   Departemen Teknik Geomatika ITS"
+
+SELURUH DATA PULAU LATIHAN ADALAH SIMULASI (fiktif) dan tidak boleh dipakai
+untuk pengambilan keputusan nyata.
+
+Basemap pada aplikasi contoh berasal dari OpenStreetMap
+(c) OpenStreetMap contributors, data berlisensi ODbL; tile standar
+openstreetmap.org tunduk pada Tile Usage Policy OSMF (cocok untuk praktikum,
+bukan untuk trafik produksi besar).

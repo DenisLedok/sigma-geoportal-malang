@@ -1,0 +1,17 @@
+no;aspek;indikator;cara_memeriksa;skala_skor;geoportal_A;geoportal_B;geoportal_C;catatan_bukti
+1;Penemuan (discovery);Ada fasilitas pencarian data berdasarkan kata kunci/tema/wilayah;Cari batas desa atau tutupan lahan;"0=tidak ada; 1=terbatas; 2=lengkap";0;;;Belum tersedia fitur pencarian data
+2;Penemuan (discovery);Ada katalog metadata yang dapat dibaca per dataset;Buka satu dataset lalu cari abstrak produsen tahun CRS dan lisensi;0/1/2;0;;;Belum tersedia katalog metadata yang dapat dibaca per dataset
+3;Penemuan (discovery);Layanan katalog standar tersedia (CSW / OGC API - Records);Cari tautan CSW atau /collections /records;0/1/2;0;;;Belum tersedia layanan katalog CSW atau OGC API Records
+4;Tampilan (view);Peta interaktif dengan kontrol layer dan legenda;Aktif-nonaktifkan 2 layer dan periksa legenda;0/1/2;2;;;Peta interaktif Folium dilengkapi kontrol layer
+5;Tampilan (view);Layanan WMS/WMTS terbuka untuk klien lain;Salin URL GetCapabilities lalu buka di QGIS;0/1/2;2;;;WMS GetCapabilities dan GetMap berhasil diuji menggunakan data Kota Malang
+6;Unduh (download);Data dapat diunduh (SHP/GPKG/GeoJSON/CSV);Coba unduh satu dataset;0/1/2;0;;;Belum tersedia fitur unduh data pada aplikasi
+7;Unduh (download);Layanan WFS/WCS/OGC API - Features tersedia;Uji GetFeature/GetCoverage atau /collections/{id}/items;0/1/2;2;;;WFS GetFeature dan WCS GetCoverage berhasil diuji menggunakan data Kota Malang
+8;Metadata & standar;Metadata mengikuti standar (ISO 19115/SNI 8843) dan dapat diekspor (XML);Cari tombol unduh metadata XML;0/1/2;0;;;Belum tersedia ekspor metadata XML
+9;Metadata & standar;Lisensi/ketentuan penggunaan dinyatakan jelas;Cari halaman lisensi/syarat;0/1/2;0;;;Belum tersedia informasi lisensi atau ketentuan penggunaan
+10;Kualitas data;Tanggal pemutakhiran dan skala/resolusi dinyatakan;Periksa 2 dataset;0/1/2;0;;;Informasi tahun pemutakhiran dan resolusi/skala dua dataset belum tersedia atau diperiksa
+11;Kegunaan (usability);Antarmuka mudah dipahami pengguna awam;Tersedia bantuan/panduan dan uji tugas menemukan peta bahaya di kota X kurang dari 3 menit;0/1/2;2;;;Filter kecamatan jenjang sekolah dan kategori zona bahaya dapat digunakan
+12;Kegunaan (usability);Responsif di ponsel;Buka di ponsel;0/1/2;;;;Belum diuji
+13;Kinerja;Halaman dan layer termuat cepat (<5 detik);Ukur dengan stopwatch atau DevTools Network;0/1/2;1;;;Halaman awal relatif cepat tetapi pemuatan peta zona bahaya lebih dari 5 detik
+14;Kelembagaan;Identitas pengelola dan kontak tersedia;Cari halaman tentang/kontak;0/1/2;0;;;Belum tersedia informasi pengelola dan kontak
+15;Keterhubungan;Terhubung dengan jaringan nasional/regional (misalnya JIGN/Ina-Geoportal/INSPIRE);Cari logo tautan atau harvesting ke portal induk;0/1/2;0;;;Belum terhubung dengan jaringan nasional atau regional
+;;;;TOTAL (maks. 30);9;;;"Skor sementara; indikator nomor 12 belum diuji"
