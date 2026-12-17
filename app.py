@@ -473,14 +473,21 @@ def judul(total):
     [data-testid="stForm"]:has(input[aria-label="Nama universitas atau kata kunci"]){
       background:#fff;border:1px solid #dce8f1;border-radius:18px;padding:18px 20px;
       box-shadow:0 10px 28px #163e5b0c}
-    [data-testid="stForm"] button[kind="primary"]{
-      background:linear-gradient(115deg,#168bd2,#075da8)!important;color:#fff!important;
-      border:1px solid #0877bd!important;border-radius:13px!important;font-weight:800!important;
-      box-shadow:0 8px 22px #0877bd38!important;transition:all .2s ease!important}
-    [data-testid="stForm"] button[kind="primary"]:hover{
-      background:linear-gradient(115deg,#0877bd,#064b8b)!important;
-      transform:translateY(-2px);box-shadow:0 12px 26px #0877bd50!important}
-    [data-testid="stForm"] button[kind="primary"] p{color:#fff!important}
+    [data-testid="stForm"] button[kind="primary"],
+    [data-testid="stFormSubmitButton"] button{
+      background:linear-gradient(110deg,#38bdf8 0%,#0ea5e9 52%,#0284c7 100%)!important;
+      background-color:#0ea5e9!important;color:#fff!important;
+      border:1px solid #38bdf8!important;border-radius:13px!important;
+      font-weight:800!important;letter-spacing:.15px!important;
+      box-shadow:0 8px 24px rgba(14,165,233,.34)!important;
+      transition:transform .2s ease,box-shadow .2s ease,filter .2s ease!important}
+    [data-testid="stForm"] button[kind="primary"]:hover,
+    [data-testid="stFormSubmitButton"] button:hover{
+      background:linear-gradient(110deg,#0ea5e9 0%,#0284c7 55%,#0369a1 100%)!important;
+      transform:translateY(-2px);
+      box-shadow:0 12px 28px rgba(14,165,233,.44)!important;filter:brightness(1.04)}
+    [data-testid="stForm"] button[kind="primary"] *,
+    [data-testid="stFormSubmitButton"] button *{color:#fff!important;fill:#fff!important}
     @media(max-width:800px){.uni-hero{padding:22px 20px;border-radius:18px}.uni-title{font-size:27px}}
 
     /* SIGMA Signature Edition: polished civic-tech / premium enterprise interface */
