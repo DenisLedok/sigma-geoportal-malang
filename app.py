@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import requests
 
 import folium
 import pandas as pd
@@ -24,7 +25,7 @@ LIME, CYAN, RED = "#a5d9f9", "#52d9fa", "#ff7867"
 LEVELS = {"SD": "#53d9f8", "SMP": "#c4f65e", "SMA": "#ff9569", "Lainnya": "#daabff"}
 FASILITAS = {"Sekolah": CYAN, "Faskes": RED}
 NAV = ["Peta & Filter", "Radius Layanan", "Keterpaparan Bahaya",
-       "Tutupan Lahan", "Ringkasan Kecamatan", "Katalog Metadata"]
+       "Tutupan Lahan", "Ringkasan Kecamatan", "Katalog Metadata", "Cari Universitas"]
 SQL_KEC = """
 SELECT kode_kec, nama_kec, ST_Transform(geom,4326) AS geom
 FROM kecamatan ORDER BY nama_kec"""
@@ -700,6 +701,127 @@ def sekolah(kec):
     tabel(data,"Daftar sekolah")
     sql_info(SQL_SEK,params)
 
+@st.cache_data(ttl=3600,show_spinner=False)
+def cari_universitas_osm(kata_kunci):
+    """Cari perguruan tinggi di Kota Malang melalui OpenStreetMap Nominatim."""
+    params = {
+        "q": f"{kata_kunci} Kota Malang Jawa Timur Indonesia",
+        "format": "jsonv2",
+        "limit": 30,
+        "addressdetails": 1,
+        "countrycodes": "id",
+        "viewbox": "112.55,-7.85,112.75,-8.05",
+        "bounded": 1,
+    }
+    response = requests.get(
+        "https://nominatim.openstreetmap.org/search",
+        params=params,
+        headers={"User-Agent": "SIGMA-Geoportal-Malang/1.0 (academic GIS project)"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    hasil = response.json()
+    rows = []
+    for item in hasil:
+        try:
+            lat, lon = float(item["lat"]), float(item["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        alamat = item.get("address", {})
+        rows.append({
+            "nama": item.get("name") or item.get("display_name", "Universitas / Kampus"),
+            "jenis": item.get("type") or item.get("class") or "Lokasi pendidikan",
+            "alamat": item.get("display_name", ""),
+            "latitude": lat,
+            "longitude": lon,
+            "osm_id": str(item.get("osm_type", "")) + "/" + str(item.get("osm_id", "")),
+        })
+    return pd.DataFrame(rows)
+
+
+def universitas(kec=None):
+    sub("Pencarian universitas dan perguruan tinggi",
+        "OpenStreetMap · Kota Malang")
+    st.markdown(
+        "Temukan universitas, institut, sekolah tinggi, politeknik, dan lokasi kampus "
+        "di wilayah Kota Malang. Hasil pencarian ditampilkan langsung pada peta."
+    )
+    with st.form("form_cari_universitas"):
+        kata = st.text_input(
+            "Nama universitas atau kata kunci",
+            value="universitas",
+            placeholder="Contoh: Universitas Brawijaya",
+            help="Gunakan nama kampus atau kata umum seperti universitas, institut, dan politeknik.",
+        ).strip()
+        cari = st.form_submit_button("Cari kampus", icon=":material/search:")
+    if cari:
+        if not kata:
+            st.warning("Masukkan nama universitas atau kata kunci terlebih dahulu.")
+            return
+        try:
+            with st.spinner("Mencari lokasi universitas di Kota Malang..."):
+                hasil = cari_universitas_osm(kata)
+            st.session_state["hasil_universitas"] = hasil
+            st.session_state["kata_universitas"] = kata
+        except requests.RequestException:
+            st.error("Layanan pencarian peta sedang tidak dapat dihubungi. Silakan coba kembali beberapa saat lagi.")
+            return
+        except ValueError:
+            st.error("Data pencarian dari OpenStreetMap tidak dapat dibaca.")
+            return
+
+    hasil = st.session_state.get("hasil_universitas", pd.DataFrame())
+    kata_aktif = st.session_state.get("kata_universitas", "")
+    if hasil.empty:
+        st.info("Masukkan kata kunci lalu tekan **Cari kampus**. Contoh: universitas, politeknik, atau Universitas Brawijaya.")
+        m = peta(kec)
+        tampil(m, "universitas-kosong")
+        st.caption("Sumber pencarian: OpenStreetMap / Nominatim. Cakupan awal dibatasi pada Kota Malang.")
+        return
+
+    kiri, kanan = st.columns([1, 2.7], gap="large")
+    with kiri:
+        st.metric("Lokasi ditemukan", angka(len(hasil)))
+        st.caption(f"Kata kunci: {kata_aktif}")
+        for _, row in hasil.iterrows():
+            st.markdown(f"**{html(row['nama'])}**")
+            st.caption(row["jenis"] + " · " + row["alamat"][:150])
+            st.divider()
+        st.download_button(
+            "Unduh hasil pencarian (CSV)",
+            hasil.drop(columns=["osm_id"], errors="ignore").to_csv(index=False).encode("utf-8-sig"),
+            "universitas_kota_malang.csv",
+            "text/csv",
+            icon=":material/download:",
+            on_click="ignore",
+            **lebar(st.download_button),
+        )
+    with kanan:
+        m = peta(kec)
+        for _, row in hasil.iterrows():
+            popup = (
+                "<b>" + html(row["nama"]) + "</b><br>" +
+                html(row["jenis"]) + "<br>" + html(row["alamat"])
+            )
+            folium.Marker(
+                [row["latitude"], row["longitude"]],
+                tooltip=html(row["nama"]),
+                popup=folium.Popup(popup, max_width=320),
+                icon=folium.Icon(color="blue", icon="graduation-cap", prefix="fa"),
+            ).add_to(m)
+        batas_peta(m, kec) if kec is not None and not kec.empty else None
+        x0, y0 = hasil.longitude.min(), hasil.latitude.min()
+        x1, y1 = hasil.longitude.max(), hasil.latitude.max()
+        if x0 == x1 and y0 == y1:
+            m.location = [y0, x0]
+            m.zoom_start = 15
+        else:
+            m.fit_bounds([[y0, x0], [y1, x1]], padding=(35, 35))
+        tampil(m, "universitas-hasil")
+        st.caption("Pilih penanda kampus untuk melihat nama dan alamat. Gunakan kontrol lapisan untuk beralih ke citra satelit.")
+    st.caption("Data lokasi berasal dari OpenStreetMap dan dapat memiliki kelengkapan yang berbeda antar-kampus.")
+
+
 def radius_layanan(kec):
     kiri,kanan=st.columns([1,2.7],gap="large")
     with kiri:
@@ -1020,7 +1142,7 @@ def main():
             beranda(total)
             return
         judul(total)
-        halaman=[sekolah,radius_layanan,bahaya,lahan,ringkasan,katalog]
+        halaman=[sekolah,radius_layanan,bahaya,lahan,ringkasan,katalog,universitas]
         # Menu aktif saja yang memanggil PostGIS. Pertahankan filter antarhalaman.
         for key in ("wilayah","jenjang","cari","radius","masalah","tutupan","jarak","indikator","dataset"):
             if key in st.session_state:
