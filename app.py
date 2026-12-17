@@ -225,6 +225,7 @@ def beranda(total):
           <a class="ml-exp" href="?view=peta" target="_self">Jelajahi peta
             <img class="ml-next" alt="" width="20" height="20" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBkPSJNNCAxMmgxNm0tNy03IDcgNy03IDciLz48L3N2Zz4=">
           </a>
+          <a class="ml-exp" href="?view=3d" target="_self" style="margin-top:10px;background:rgba(82,217,250,.16);border-color:#8ce8ff">Jelajahi mode 3D ↗</a>
         </section>
       </div>
     </div>""")
