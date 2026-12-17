@@ -1,8 +1,7 @@
 """Koneksi PostgreSQL/PostGIS untuk aplikasi SIGMA.
 
-Atur PGHOST, PGPORT, PGUSER, PGPASSWORD, dan PGDATABASE lewat variabel
-lingkungan atau sebagai entri tingkat atas di Streamlit Secrets.
-Jangan simpan kata sandi di kode atau repository.
+Konfigurasi dapat dibaca dari environment variables atau Streamlit Secrets.
+Jangan menyimpan kredensial database di kode sumber maupun repository.
 """
 
 import os
@@ -13,22 +12,72 @@ import streamlit as st
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 
-DB_URL = URL.create(
-    "postgresql+psycopg",
-    username=os.getenv("PGUSER", "postgres"),
-    password=os.getenv("PGPASSWORD"),
-    host=os.getenv("PGHOST", "localhost"),
-    port=int(os.getenv("PGPORT", "5432")),
-    database=os.getenv("PGDATABASE", "geoportal_saya"),
-)
+
+def _setting(name: str, default=None):
+    """Ambil konfigurasi dari environment, lalu Streamlit Secrets."""
+    value = os.getenv(name)
+    if value is not None and str(value).strip():
+        return value
+
+    try:
+        secrets = st.secrets
+        value = secrets.get(name)
+        if value is not None and str(value).strip():
+            return value
+
+        aliases = {
+            "PGHOST": "host",
+            "PGPORT": "port",
+            "PGUSER": "username",
+            "PGPASSWORD": "password",
+            "PGDATABASE": "database",
+        }
+        section = secrets.get("postgresql", {})
+        value = section.get(aliases.get(name, name)) if section else None
+        if value is not None and str(value).strip():
+            return value
+    except Exception:
+        # Secrets tidak wajib tersedia saat pengembangan lokal.
+        pass
+
+    return default
+
 
 _engine = None
 
 
 def engine():
+    """Buat engine SQLAlchemy sekali dan gunakan kembali."""
     global _engine
+
     if _engine is None:
-        _engine = create_engine(DB_URL, pool_pre_ping=True)
+        host = _setting("PGHOST", "localhost")
+        port_value = _setting("PGPORT", "5432")
+        try:
+            port = int(port_value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("PGPORT harus berupa angka, misalnya 5432.") from exc
+
+        db_url = URL.create(
+            "postgresql+psycopg",
+            username=_setting("PGUSER", "postgres"),
+            password=_setting("PGPASSWORD"),
+            host=host,
+            port=port,
+            database=_setting("PGDATABASE", "geoportal_saya"),
+        )
+
+        # Neon dan database remote menggunakan SSL. Localhost tetap fleksibel.
+        connect_args = {"connect_timeout": 10}
+        if host not in ("localhost", "127.0.0.1", "::1"):
+            connect_args["sslmode"] = "require"
+
+        _engine = create_engine(
+            db_url,
+            pool_pre_ping=True,
+            connect_args=connect_args,
+        )
+
     return _engine
 
 
@@ -41,6 +90,6 @@ def gdf(sql: str, params: dict | None = None) -> gpd.GeoDataFrame:
 
 @st.cache_data(ttl=600)
 def df(sql: str, params: dict | None = None) -> pd.DataFrame:
-    """Baca hasil kueri tabular. Kirim parameter secara terpisah dari SQL."""
+    """Baca hasil kueri tabular. Kirim parameter terpisah dari SQL."""
     with engine().connect() as con:
         return pd.read_sql(text(sql), con, params=params or {})
