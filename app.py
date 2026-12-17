@@ -22,7 +22,7 @@ from db import df, gdf
 st.set_page_config(page_title="SIGMA | Geoportal Kota Malang", page_icon="🗺️", layout="wide")
 PUSAT = (-7.96660, 112.63260)
 LIME, CYAN, RED = "#a5d9f9", "#52d9fa", "#ff7867"
-LEVELS = {"SD": "#53d9f8", "SMP": "#c4f65e", "SMA": "#ff9569", "Lainnya": "#daabff"}
+LEVELS = {"SD": "#53d9f8", "SMP": "#c4f65e", "SMA": "#ff9569", "SMK": "#f6c85f", "Universitas": "#8b7cff", "Lainnya": "#daabff"}
 FASILITAS = {"Sekolah": CYAN, "Faskes": RED}
 NAV = ["Peta & Filter", "Radius Layanan", "Keterpaparan Bahaya",
        "Tutupan Lahan", "Ringkasan Kecamatan", "Katalog Metadata", "Cari Universitas"]
@@ -672,10 +672,11 @@ def sekolah(kec):
         pilih_kec=kec if pilih=="Semua kecamatan" else kec[kec.nama_kec==pilih]
         kode=None if pilih=="Semua kecamatan" else str(pilih_kec.iloc[0].kode_kec)
         opsi=df("SELECT DISTINCT jenjang FROM sekolah WHERE jenjang IS NOT NULL ORDER BY jenjang").jenjang.tolist()
-        opsi=sorted(opsi,key=lambda s:list(LEVELS).index(s) if s in LEVELS else 99)
+        # Tampilkan Universitas sebagai pilihan jenjang meskipun belum ada pada tabel sekolah.
+        opsi=sorted(set(opsi) | {"Universitas"},key=lambda s:list(LEVELS).index(s) if s in LEVELS else 99)
         st.session_state.setdefault("jenjang",opsi)
         jenjang=st.multiselect("Jenjang",opsi,key="jenjang")
-        cari=st.text_input("Cari sekolah",placeholder="Ketik nama sekolah",key="cari").strip()
+        cari=st.text_input("Cari sekolah atau universitas",placeholder="Ketik nama sekolah, kampus, atau universitas",key="cari").strip()
         params={"kode":kode,"jenjang":jenjang}
         data=gdf(SQL_SEK,params)
         if cari:
