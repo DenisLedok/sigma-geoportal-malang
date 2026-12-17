@@ -159,6 +159,18 @@ STYLE_HOME = """
 .ml-hero a.ml-exp:hover{color:#142b40;background:#fff;text-shadow:none}
 .ml-hero a.ml-exp:hover img{filter:brightness(.18)}
 .ml-hero a:focus-visible,.ml-hero summary:focus-visible{outline:3px solid white;outline-offset:5px}
+/* 3D motion system: staged entrance, depth, and tactile hover interactions */
+@keyframes sigma-home-3d{0%{opacity:0;transform:perspective(1500px) rotateX(13deg) rotateY(-2deg) translateY(42px) scale(.965);filter:blur(5px)}
+ 65%{opacity:1;transform:perspective(1500px) rotateX(-2deg) rotateY(0) translateY(-3px) scale(1.005);filter:blur(0)}
+ 100%{opacity:1;transform:perspective(1500px) rotateX(0) rotateY(0) translateY(0) scale(1);filter:blur(0)}}
+@keyframes sigma-float-in{from{opacity:0;transform:perspective(900px) rotateX(18deg) translateY(24px)}to{opacity:1;transform:perspective(900px) rotateX(0) translateY(0)}}
+.ml-hero{transform-style:preserve-3d;perspective:1400px;animation:sigma-home-3d 1.15s cubic-bezier(.18,.78,.22,1) both}
+.ml-top{animation:sigma-float-in .85s .12s both}
+.ml-title{transform:translateZ(32px);animation:sigma-float-in .95s .24s both}
+.ml-panel{transform:translateZ(54px);animation:sigma-float-in 1s .38s both;transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s}
+.ml-panel:hover{transform:perspective(900px) rotateY(-2deg) rotateX(2deg) translateZ(68px);box-shadow:inset 0 1px 1px #ffffff55,0 30px 85px #04192b55}
+.ml-hero a.ml-exp{transform:translateZ(18px);transition:transform .35s cubic-bezier(.2,.8,.2,1),background .25s,color .25s,box-shadow .35s}
+.ml-hero a.ml-exp:hover{transform:perspective(700px) rotateX(-5deg) translateY(-4px) translateZ(30px);box-shadow:0 14px 28px #06152155}
 @media(max-width:940px) and (min-width:761px){
  .ml-hero{--edge:3.8vw}.ml-panel{width:310px;padding:22px}.ml-hero h1{font-size:7.5vw}.ml-base{gap:2vw}
 }
@@ -267,8 +279,45 @@ def judul(total):
     [data-testid=stCustomComponentV1],iframe[title*="folium"]{border-radius:13px}
     /* SIGMA visual refresh */
     @keyframes sg-enter{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-    .stMainBlockContainer:has(.sg-head){animation:sg-enter .58s cubic-bezier(.2,.75,.25,1) both}
-    .sg-head{animation:sg-enter .65s ease both}
+    @keyframes sg-3d-page{0%{opacity:0;transform:perspective(1700px) rotateX(11deg) rotateY(-1.5deg) translateY(35px) scale(.978);filter:blur(4px)}
+      72%{opacity:1;transform:perspective(1700px) rotateX(-1deg) rotateY(0) translateY(-2px) scale(1.002);filter:blur(0)}
+      100%{opacity:1;transform:perspective(1700px) rotateX(0) rotateY(0) translateY(0) scale(1);filter:blur(0)}}
+    @keyframes sg-3d-panel{from{opacity:0;transform:perspective(1200px) rotateX(16deg) translateY(22px) translateZ(-35px)}
+      to{opacity:1;transform:perspective(1200px) rotateX(0) translateY(0) translateZ(0)}}
+    .stMainBlockContainer:has(.sg-head){transform-style:preserve-3d;perspective:1700px;animation:sg-3d-page .95s cubic-bezier(.18,.78,.22,1) both}
+    .sg-head{transform-style:preserve-3d;animation:sg-3d-panel .8s .08s both}
+    [data-testid=stTabs] [role=tabpanel],.stMainBlockContainer:has(.sg-head) [data-testid=stVerticalBlockBorderWrapper],
+    .stMainBlockContainer:has(.sg-head) [data-testid=stDataFrame],
+    .stMainBlockContainer:has(.sg-head) [data-testid=stTable],
+    .stMainBlockContainer:has(.sg-head) [data-testid=stCustomComponentV1],
+    .stMainBlockContainer:has(.sg-head) iframe[title*="folium"]{
+      transform-style:preserve-3d;transform-origin:50% 0;animation:sg-3d-panel .78s cubic-bezier(.2,.75,.25,1) both}
+    [data-testid=stTabs] [role=tab][aria-selected=true]{transform:perspective(500px) translateZ(8px) rotateX(-2deg)}
+    [data-testid=stTabs] button[role=tab]{transition:transform .32s cubic-bezier(.2,.8,.2,1),color .2s,background .2s}
+    [data-testid=stTabs] button[role=tab]:hover{transform:perspective(500px) translateY(-3px) translateZ(10px) rotateX(-5deg)}
+    .stMainBlockContainer:has(.sg-head) [data-testid=stMetric],
+    .stMainBlockContainer:has(.sg-head) [data-testid=stExpander],
+    .stMainBlockContainer:has(.sg-head) [data-testid=stPlotlyChart],
+    .stMainBlockContainer:has(.sg-head) [data-testid=stVegaLiteChart]{
+      transform-style:preserve-3d;transition:transform .38s cubic-bezier(.2,.8,.2,1),box-shadow .38s}
+    .stMainBlockContainer:has(.sg-head) [data-testid=stMetric]:hover,
+    .stMainBlockContainer:has(.sg-head) [data-testid=stExpander]:hover,
+    .stMainBlockContainer:has(.sg-head) [data-testid=stPlotlyChart]:hover,
+    .stMainBlockContainer:has(.sg-head) [data-testid=stVegaLiteChart]:hover{
+      transform:perspective(900px) rotateX(2deg) rotateY(-1deg) translateY(-5px) translateZ(12px);box-shadow:0 18px 36px #102d4320}
+    .stMainBlockContainer:has(.sg-head) [data-testid=stButton] button,
+    .stMainBlockContainer:has(.sg-head) [data-testid=stDownloadButton] button,
+    .stMainBlockContainer:has(.sg-head) [data-testid=stLinkButton] a{
+      transform-style:preserve-3d;transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s}
+    .stMainBlockContainer:has(.sg-head) [data-testid=stButton] button:hover,
+    .stMainBlockContainer:has(.sg-head) [data-testid=stDownloadButton] button:hover,
+    .stMainBlockContainer:has(.sg-head) [data-testid=stLinkButton] a:hover{
+      transform:perspective(500px) rotateX(-7deg) translateY(-3px) translateZ(9px);box-shadow:0 12px 24px #102d4330}
+    .sg-3d-head{animation:sg-3d-panel .8s both}
+    .sg-3d-head h2{transform:translateZ(15px)}
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+    }
     .sg-brand .ml-mark{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 5px 10px #0002);transition:transform .3s ease}
     .sg-brand:hover .ml-mark{transform:rotate(-7deg) scale(1.07)}
     .sg-brand h1{letter-spacing:2.8px!important}
